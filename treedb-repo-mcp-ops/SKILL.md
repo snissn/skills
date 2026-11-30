@@ -83,6 +83,24 @@ nohup setsid /path/to/bin/treedb-repo-mcp daemon \
 - **Socket path length**: keep `--socket` under 92 bytes (Unix `sun_path` limit).
 - **Client wiring & service units**: see [references/deployment-and-maintenance.md](references/deployment-and-maintenance.md) for Antigravity, Claude Code/Desktop, Codex, Cursor, `systemd`, and `launchd` templates.
 
+### 3b. Multi-Repo Fleet Mode (`repos.toml`), Lexical-First GPU Backfill, & Owner Dashboard
+
+For hosting multiple repositories behind one endpoint (such as `host185` at `http://192.168.0.185:7337`), run `treedb-repo-mcp daemon --config /path/to/repos.toml`:
+
+- **Top-level keys**:
+  - `socket_path`, `http_addr` (`0.0.0.0:7337` on trusted LAN)
+  - `default_repo`: fallback repo when legacy single-repo clients omit `repo` (e.g. `"snissn/physics"`)
+  - `managed_mirrors_dir`, `managed_data_dir`: target directories for dynamically cloned repos (on `host185`, placed on `/mnt/fast4tb/treedb-mcp/` which has ~1 TB free)
+  - `control_db_dir`: standalone TreeDB database storing `agent_turns`, passive `mcp_events`, and `repo_usage`
+  - `allow_repo_admin = true`: enables live `register_repo` / `remove_repo` MCP tools and dashboard controls
+  - `repo_idle_ttl = "14d"`: hourly idle reaper auto-evicts unpinned `auto_managed` repos after 14 days of inactivity
+  - `max_managed_repos = 24`: cap on concurrent unpinned auto-managed repos
+  - `lexical_first_backfill = true`: newly mounted embedding-enabled repos index lexically + AST symbols immediately (~5–30s) and enqueue onto a serialized background GPU backfill worker, seamlessly promoting from lexical fallback to `hybrid`/`vector` on completion
+- **Owner Activity Dashboard**: served directly from the daemon at `/dashboard` (JSON APIs at `/api/dashboard`, `/api/turns`, `/api/repos*`).
+- **Off-Box GPU Embeddings (Zero Contention on `host185`)**:
+  - `embed_server.py` (`BAAI/bge-m3`, 1024d, 8,192 tokens) runs on `192.168.0.171` (RTX 5060 Ti, `~/bge-m3-bench-venv/bin/python3`) bound to `127.0.0.1:8089`.
+  - `host185` forwards `127.0.0.1:8089 -> 192.168.0.171:127.0.0.1:8089` via `/home/mikers/treedb-mcp-work/bin/embed_tunnel_171.sh`, keeping `base_url = "http://127.0.0.1:8089/v1"` identical so existing `EmbeddingConfig.Fingerprint()` hashes (e.g. `physics-db`) require zero re-embedding while freeing `host185`'s GPU completely.
+
 ### 4. Monitor health, FD/disk hygiene, and routine maintenance
 
 Check `/health` and O(1) `/status` (sub-50 ms even on 880k+ posting blocks):
