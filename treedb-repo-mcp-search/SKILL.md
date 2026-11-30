@@ -38,7 +38,8 @@ When a task involves a GitHub repository (`owner/repo`):
 ### 2. Query with `repo` (or `repos`), `find_symbol`, `passage`, and `ref`
 
 - **Always pass `repo: "owner/repo"`** (or `repos: ["owner/a", "owner/b"]` for cross-repo fan-out).
-- **Use `find_symbol` first for code navigation**: AST-extracted definitions/declarations across Go, C, C++, Rust, Python, TypeScript, JavaScript, and Java (`defs_only: true` ranks real definitions above prototypes/tests).
+- **Use `find_symbol` first for code navigation**: AST-extracted definitions/declarations across Go, C, C++, Rust, Python, TypeScript, JavaScript, and Java (`defs_only: true` ranks real definitions above prototypes/tests; pass `include_body: true` to fetch the definition source in a single round-trip).
+- **When NOT to use remote MCP**: Do not query a remote/shared server (like `host185`) for **uncommitted local working-tree edits, untracked files, or unpushed local commits**, or for reading exact lines of a single local file you already have open to edit — read the local file directly (remote mirrors only index pushed git commits; a local stdio `treedb-repo-mcp` daemon with `fsnotify` indexes live dirty-tree edits).
 - **Use `response_mode: "passage"`** for token-efficient line-snapped excerpts instead of full chunks.
 - **Use `ref: "<git_sha_or_HEAD>"`** whenever verifying claims against a specific commit or branch (fail-closed commit-exact overlay).
 - **Use `phrase_search`** for exact multi-word phrases, error strings, or identifiers (native Block-Max WAND positional postings; `body_only: true`, `exact_literal: true`, `dedupe_content: true`).
