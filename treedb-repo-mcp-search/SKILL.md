@@ -127,6 +127,13 @@ MCP="$HOME/.codex/skills/treedb-repo-mcp-search/scripts/mcp_call.py"
 "$MCP" --allow-write call remove_repo --arg repo=owner/repo --arg delete_data=true
 ```
 
+## `snissn/physics` Filter Hints
+
+- **Top-level directories (`top_dir`)**: `qm-foundations`, `docs`, `ec-simulation`, `research-intake`, `.` (root files like `AGENTS.md`, `README.md`).
+- **Common extensions (`ext`)**: `md`, `tex`, `py`, `lean`, `go`, `txt` (`.json`, `.jsonl`, `.csv`, `.npz`, `.f64le`, `.pdf` are excluded by default — inspect directly on disk).
+- **GitHub noise control**: pass `exclude_bots=true` by default so automated review bots do not crowd out physics discussions.
+- **Provenance validation**: always check `snapshot.indexed_head_sha` and reconstruct full context with `get_file_context` or `git show origin/main:<path>` before making scientific or provenance claims.
+
 ## Spotted Friction or a Tooling Bug?
 
 If a search returns unexpected zero-hits, high latency, sync errors, or missing ergonomics, switch to `treedb-mcp-evaluator` (`~/.codex/skills/treedb-mcp-evaluator/SKILL.md`) to run `eval_probe.py`, fix the root cause in `snissn/treedb-repo-mcp`, and verify the improvement live.
