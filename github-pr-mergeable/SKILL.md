@@ -36,7 +36,7 @@ If the mode is ambiguous, default to `readiness-only`.
 A PR is mergeable only when current evidence proves:
 
 - latest PR head has no merge conflicts;
-- latest-head CI is passing or explicitly non-blocking with a documented reason;
+- **Hard exact-head CI merge gate (required before merge):** `python3 "${SKILLS_ROOT:-${CODEX_HOME:-${HOME}/.codex}/skills}/github-pr-mergeable/scripts/ci_merge_gate.py" --repo <OWNER>/<REPO> --pr <PR> --head <FULL_HEAD_SHA> --base-branch <BASE> --check` exits `0` (100% of exact-head checks/workflows including `CI Gate` completed and green; zero pending/in-progress/failed/cancelled checks; never pass `gh pr merge --admin` or `--auto` to bypass failing or still-running checks, and never waive a red check on the PR being merged by calling it a flake—only an explicit documented no-CI repo policy may pass `--allow-no-ci`); if `base_ci_state == "failing"`, inspect `base_failures` and ensure a causal fix (if graph/in-scope) or parallel `origin/<BASE>` flake-repair workstream (if unrelated flake) is active before stacking more merges;
 - code has had an internal deep review for correctness, drift, complexity, and tests;
 - tests cover the behavior changed by the PR;
 - performance-sensitive changes include relevant benchmark evidence in the PR body or a PR comment, do **not** show an unaccepted material regression, and meet any explicit improvement/saturation gate unless the PR is explicitly instrumentation/safety-only or a linked blocker/waiver is recorded;
@@ -102,6 +102,15 @@ git log --oneline --decorate -n 8
 ```
 
 If the worktree is dirty, preserve unrelated user edits. Use a detached worktree per PR or stack branch when that keeps changes auditable.
+
+For exact-head CI and base-branch (`main` + sweep) health, run the fail-closed CI gate before claiming mergeable or merging:
+
+```sh
+python3 "${SKILLS_ROOT:-${CODEX_HOME:-${HOME}/.codex}/skills}/github-pr-mergeable/scripts/ci_merge_gate.py" \
+  --repo <OWNER>/<REPO> --pr <PR> --head <FULL_HEAD_SHA> --base-branch <BASE> --check
+```
+
+Exit `0` proves all exact-head PR checks and workflows completed cleanly with no failures or pending gates; exit `2` reports every failing/pending check with exact `job_id` and `log_cmd` (`gh api /repos/<OWNER>/<REPO>/actions/jobs/<JOB_ID>/logs`) plus any red base-branch push or scheduled sweep runs.
 
 For Codex review state, use the bundled classifier instead of inspecting only
 the pull-request `reviews` array:
@@ -202,7 +211,7 @@ Use latest-head evidence only.
 Before **every** `git push` to a PR branch, run the repository's cheap local gate so hosted runners are never burned on avoidable format, lint, or doc-contract failures:
 
 - Formatting: for Go repos, verify `gofmt -l $(git ls-files '*.go')` (or all touched `.go` files) is empty; for other languages, run the repo's formatter check.
-- Static checks & focused tests: run `go vet` and focused `go test` on directly affected packages (plus doc/naming checks such as `make docs-check`, `go test ./TreeDB/docs`, or repo-documented equivalents when docs/specs change).
+- Static checks & focused tests: run `go vet` and focused `go test` on directly affected packages, plus non-import AST/inventory/doc guards (`make docs-check`, `go test ./TreeDB/internal/authorityinventory ./TreeDB/docs`, or repo-documented equivalents whenever structs, enums, roots, or specs change) so surgical PR import-cones never hide `main`-only failures.
 - Draft WIP & tiered CI opt-in: keep incomplete iterations in a **Draft PR** (which avoids burning heavy cross-OS/race matrices where the repo uses tiered CI). For ordinary changes, rely on surgical PR checks; add `[ci full]` / `ci:full` (or the repo's documented full-matrix opt-in) when touching high-risk OS/mmap/durability/format internals or running final post-sprint validation.
 
 Open or update the PR once the patch is stable and its focused test and required
@@ -511,6 +520,7 @@ the completed local stream:
 
 - verify no dependent work still uses the branch or worktree, no uncommitted or
   unpushed work needs preservation, and no recovery/provenance rule requires it;
+- verify post-merge base-branch CI (`ci_merge_gate.py --repo <OWNER>/<REPO> --base-branch <BASE>`) for the resulting `<BASE>` `push` run: if post-merge CI exposes a regression missed by surgical PR CI, open and land a focused repair PR off `origin/<BASE>` immediately; if it exposes an unrelated flaky test, launch a parallel `origin/<BASE>` flake-repair workstream;
 - remove the issue worktree with `git worktree remove <path>`, run `git worktree
   prune`, and delete the merged local branch;
 - for a GitHub-backed repository, use `gh pr merge --delete-branch` during the

@@ -171,7 +171,7 @@ For TreeDB parallel-saturation work, require an early root-cause classification 
 ## PR Requirements
 
 - Require PR start, implementation, and close phases with red-test evidence or an explicit exception, green implementation evidence, and final affected-suite evidence.
-- Require focused tests plus broader affected tests.
+- Require focused tests plus broader affected tests, **and non-import AST/inventory/doc guards**: whenever any struct, enum, root name, or spec under `TreeDB/` changes, require running `GOWORK=off go test -trimpath -count=1 ./TreeDB/internal/authorityinventory ./TreeDB/docs` locally before pushing (surgical PR import-cones can otherwise miss AST-parsed inventories). Keep transient runtime/compaction flags off persisted authoritative catalog structs such as `ColumnStoreConfig`; only regenerate `TreeDB/docs/spec/authority-inventory.md` via `go generate ./TreeDB/internal/authorityinventory` when an authoritative persisted field is intentionally added.
 - Apply the shared skill's repo-derived review requirements, maturity/stop rules, and quota fallback; do not require every AI provider.
-- Latest-head CI is required for mergeability evidence; stale green checks do not count.
+- Require the dual exact-head merge gate (`github-pr-mergeable/scripts/ci_merge_gate.py --repo snissn/gomap --pr <PR> --head <SHA> --base-branch main --check` exit `0` AND `codex_review_gate.py --check` exit `0` or qualifying fallback); stale green checks, pending `CI Gate`, or `--admin`/`--auto` bypasses never count. Verify post-merge `main` push CI and dispatch a parallel `origin/main` flake-repair workstream immediately on any unrelated CI flake.
 - Scope any CI backlog guidance to authorized superseded runs of the selected PR, preserving other lanes.

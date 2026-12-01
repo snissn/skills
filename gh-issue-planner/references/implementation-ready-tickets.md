@@ -35,8 +35,15 @@ selected implementation, and these details wherever relevant:
   fixture/configuration, required assertions and intended pre-change failure
   or characterized-refactor exception. Supply verified commands and working
   directory for the initial check and affected suites/harnesses, plus expected
-  pass/fail observables. Add the applicable performance contract and repo merge
-  gates; "run tests" and "no regressions" alone are not acceptance evidence.
+  pass/fail observables. Include **non-import AST/reflective/generated-inventory
+  and doc guards** (such as `TreeDB/internal/authorityinventory` and `TreeDB/docs`
+  when structs, enums, roots, or specs change) that surgical PR import-cones may
+  not trigger automatically, and keep transient execution flags off persisted
+  authoritative catalog structs. Add the applicable performance contract and repo
+  merge gates (`ci_merge_gate.py --check` + `codex_review_gate.py --check`,
+  post-merge base-branch CI verification, and parallel `origin/main` flake-repair
+  workstream on unrelated flakes); "run tests" and "no regressions" alone are not
+  acceptance evidence.
   Assert errors at the tested boundary: a wire code/message is distinct from
   an internal Go sentinel. For grouped mutations with fallback/retry, require
   proof of no prior publication before retry and deterministic prepublication

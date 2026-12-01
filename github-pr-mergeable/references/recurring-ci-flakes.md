@@ -19,15 +19,17 @@ Preserve the original failure.
 
 Do **not** classify a CI failure as an "unrelated flake" or "runner noise", plan
 `gh run rerun --failed` after sibling shards finish, and then sit idle waiting
-for the run to complete. Observing an unrelated CI flake or noisy gate with no
-active repair PR/owner is an immediate trigger to launch an asynchronous repair
-lane in parallel with the waiting CI run:
+for the run to complete—and **never** waive a red check on a PR being merged by
+calling it a flake. Observing an unrelated CI flake or noisy gate with no active
+repair PR/owner (whether on a PR check, a post-merge `main` `push` run, or a
+scheduled full-matrix sweep surfaced by `scripts/ci_merge_gate.py --base-branch main`)
+is an immediate trigger to create a parallel flake-repair workstream:
 
-- **Spawn an isolated async worker immediately** (for example, an Antigravity
-  `graph-worker` via `invoke_subagent` or a Codex subagent) on a clean,
-  disjoint `git worktree add` lane branched off `origin/main` within the active
-  concurrency budget (normally 1–2 workers). Share the graph `GOCACHE` with a
-  lane-local `TMPDIR`/`GOTMPDIR`.
+- **Spawn an isolated parallel worker immediately** (raising concurrency from 1
+  to the 2-worker ceiling when needed: e.g. an Antigravity `graph-worker` via
+  `invoke_subagent` or a Codex subagent) on a clean, disjoint `git worktree add`
+  lane branched off `origin/main`. Share the graph `GOCACHE` with a lane-local
+  `TMPDIR`/`GOTMPDIR`.
 - **Fallback when delegation is unavailable:** if no subagent slot can be used,
   use the CI wait locally in a separate worktree off `origin/main` to search
   history, reproduce, and open the focused repair while the background CI

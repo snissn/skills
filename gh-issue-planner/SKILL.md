@@ -99,66 +99,36 @@ Planning alone authorizes no deletion.
 
 ## Implementation-Ready Ticket Bodies
 
-Put the executable plan in the owning issue body, not only in conversation,
-an advisor report, a parent summary, or a local artifact. A competent implementer
-with that issue and the named repository revision must be able to identify the
-first edit/test, required behavior, affected callers, preservation boundaries,
-and completion evidence without repeating architecture discovery. A list of
-directories and generic "update tests/docs" checkboxes is insufficient.
+Put the executable plan in the owning issue body, not only in chat, an advisor
+report, a parent summary, or a local artifact. A competent implementer with that
+issue and the named repository revision must be able to identify the first
+edit/test, required behavior, affected callers, preservation boundaries, and
+completion evidence without repeating architecture discovery.
 
-For implementation drafting, readiness review, or apply, use
-[Implementation-Ready Tickets](references/implementation-ready-tickets.md).
-Include a source-pinned file/symbol action map, ordered concrete tasks, relevant
-behavior/error/effect requirements, named validation and pass/fail evidence, and
-explicit remaining decisions. For retirement/removal, include the concrete
-delete/migrate/extract/keep inventory and proof that no unwanted implementation
-or fallback survives. Scale the detail to the task; small changes need no large
-template, and deferred mechanisms must not masquerade as selected designs.
+For implementation drafting, readiness review, or apply, follow
+[Implementation-Ready Tickets](references/implementation-ready-tickets.md):
+include a source-pinned file/symbol action map, ordered checkbox tasks (exact
+file/symbol, required change, observable result), behavior/error/effect rules,
+the first failing regression (or justified exception), runnable validation
+commands (including **non-import AST/reflective/generated-inventory guards**
+such as `TreeDB/internal/authorityinventory` and `TreeDB/docs` when structs,
+enums, roots, or specs change—and keeping transient execution flags off
+persisted catalog structs), and explicit remaining decisions. For retirement,
+include a delete/migrate/extract/keep inventory and removal proof. For bug
+repairs, distinguish retained logs, a runnable recipe, and actually observed RED
+on the unfixed revision; keep reproduction, repair, and GREEN verification
+(including ACK/read-back, checkpoint, checked close, reopen/recovery, and error
+propagation for storage changes) in one integrated packet.
 
-Each implementation body must include an ordered checkbox checklist. Each task
-names the exact file(s), function/type/test or section to change, the required
-change and observable result; include audited line anchors when useful. Give the
-first failing regression (or justified exception), required fixture/backend and
-profiles, assertions, runnable validation commands, and focused/race/affected-suite
-checks. Distinguish existing tests from proposed tests. A directory inventory,
-"add tests", "handle errors" or "update docs" alone is not an executable task.
-For unresolved causes, make the first reproduction and diagnostic checklist
-specific and define the evidence needed before choosing the repair; do not invent
-a patch to make the plan look complete.
-
-For bug repairs, distinguish retained error evidence, a source-grounded runnable
-reproduction recipe, and an actually observed RED on the unfixed revision. State
-reproducer confidence and why the selected public path/fixture should exercise
-the failure. A branch inspection or recipe is not observed RED. When confidence
-is uncertain, make bounded reproduction/diagnosis the first execution gate and
-leave patch mechanics undecided until that gate produces causal evidence. Require
-the executor to preserve RED, then demonstrate GREEN with the same path, workload
-and checks, including ACK/read-back, checkpoint, checked close, reopen/recovery
-and error propagation for storage changes. Keep reproduction, repair and coverage
-in the integrated change; do not fabricate RED or substitute legacy coverage for
-the intended COW owner. Preserve any explicitly requested graph/skill readiness
-review before implementation; ticket publication is not that approval.
-
-Before publishing new or substantively revised executable issue bodies, or
-declaring them implementation-ready, require a bounded independent read-only
-sub-agent review using the active harness's primary high-capability route
-(`gpt-6.2-sol` in Codex; a fresh-context read-only subagent with
-`EnableWriteTools=false`, `EnableSubagentTools=false`, and `Model="inherit"` or
-`"pro"` in Antigravity/AGY). Review related tickets together when useful. Give
-the reviewer the actual bodies, pinned source and applicable policy, without
-relying on conversation history; require a per-ticket READY/NOT READY verdict
-for unambiguous implementation and acceptance. Resolve consequential findings
-and recheck affected bodies before publishing. Follow the readiness procedure in
-the reference above. This requirement does not apply to inspect-only work,
-structure sketches or status/link-only edits, and does not authorize execution.
-
-Separate fixed outcomes and guardrails from implementation choices that can
-change with evidence. Recheck paths against the assigned source; within existing
-authorization, revise stale bodies, inventories, owners and edges before dependent
-work follows them. Do not require per-file permission, preserve a wrong deletion
-instruction, or silently weaken the outcome. The reference defines the revision
-and readiness checks; neither a detailed ticket nor a skill edit authorizes graph
-execution.
+Before publishing new or substantively revised executable issue bodies, run a
+bounded independent read-only subagent readiness review (`gpt-6.2-sol` in Codex;
+`EnableWriteTools=false`, `EnableSubagentTools=false`, `Model="inherit"` or
+`"pro"` in AGY) with only the bodies, pinned source, and repo policy; require a
+per-ticket `READY`/`NOT READY` verdict and resolve consequential findings before
+publishing (not required for inspect-only work, sketches, or link/status edits).
+Separate fixed outcomes/guardrails from provisional edit mechanics; within
+existing authorization, revise stale bodies/edges before dependent work follows
+them. Neither a detailed ticket nor a skill edit authorizes graph execution.
 
 ## Shared Workflow
 
@@ -211,58 +181,33 @@ Set execution instructions using [Proportional Reassessment](#proportional-reass
 
 ## Simplification During Planning
 
-Audit the affected existing implementation at the intended base, including when
-planning a new feature. Look for duplicate logic, redundant wrappers/layers,
-obsolete branches/options, and custom code that existing primitives, the standard
-library, or native facilities can replace. Trace callers and relevant contracts
-before proposing removal; a single implementation or few callers alone does not
-prove an abstraction unnecessary. Bound the audit to the outcome and nearby code
-that could materially simplify its implementation.
-
-Compare extending the current path with consolidating or removing unnecessary
-structure. Choose the simplest maintainable design that delivers the full outcome
-and preserves applicable correctness, durability, concurrency, security, and
-performance requirements. A larger coherent refactor can be simpler than another
-small patch; line count and diff size are supporting observations, not acceptance
-gates. New structure is justified when it serves a concrete requirement.
-
-For a new feature, explicitly consider redesigning the existing seam so both
-current consumers and the feature fit one coherent contract. Examine API shape,
-data representation, ownership/lifetime, dispatch, and failure handling when they
-would force duplicated logic, conversions, or special cases. Prefer a justified
-shared-seam redesign over accumulating those costs. State what existing callers
-move, which paths retire, and how behavior and performance are protected. A brief
-evidence-based rationale is enough when the current seam already fits; a feature
-request does not require a broad rewrite.
-
-Record a compact, source-linked finding in the preflight or owning issue: what
-was inspected, what to reuse/consolidate/remove, why, and the behavior/evidence to
-preserve. If no useful simplification exists, say so briefly and proceed. Put
-relevant safe simplifications in the implementation's completion packet. Separate
-a wider refactor only when it has an independently necessary outcome or ownership
-boundary; unrelated cleanup stays outside the critical path. Keep the requested
-operating mode: this audit does not authorize code or GitHub writes.
-
-This guidance is built into the planner; no separate ponytail invocation, audit
-agent, report, or deletion quota is required. Simplification does not reduce the
-requested outcome, required evidence, or repository policy. Apply any additional
-simplification helper's suggestions within these boundaries.
+Audit the affected existing implementation at the intended base (including for
+new features) for duplicate logic, redundant layers, obsolete options, or custom
+code replaceable by maintained primitives. Compare extending the current path
+with a coherent shared-seam redesign so current consumers and the new feature
+fit one contract; state what callers migrate, which paths retire, and how
+behavior, durability, concurrency, security, and performance are protected.
+Record a compact source-linked finding in the preflight or owning issue (or note
+briefly that no useful simplification exists) and put safe simplifications in
+the owning completion packet without broadening into unrelated cleanup or
+exceeding the requested operating mode.
 
 ## Proportional Reassessment
 
-For a recurring CI failure or noisy CI gate, use the
-[bounded flake repair policy](../github-pr-mergeable/references/recurring-ci-flakes.md).
-Preserve the failing run/job/attempt evidence before any rerun, search the exact
-test/signature and prior merged repairs, reuse an existing owner where suitable,
-and choose one focused repair issue off `origin/main` rather than another
-umbrella. Its completion packet owns causal fixture/source correction, relevant
-canonical docs or a no-change rationale, changed-risk validation, review,
-current CI and merge. Hand the executable packet asynchronously to the active
-issue-graph executor (`agy-issue-graph-executor` in Antigravity or
-`codex-issue-graph-executor` in Codex) and use `github-pr-mergeable` for final
-readiness and authorized merge so flake repair advances in parallel during CI
-waits without blocking unrelated product nodes or eligible merges. Distinguish
-known recurring test identity from proof of the new occurrence's cause.
+For a CI failure, base-branch/sweep breakage, or noisy CI gate, use the
+[bounded flake repair policy](../github-pr-mergeable/references/recurring-ci-flakes.md)
+and `../github-pr-mergeable/scripts/ci_merge_gate.py`:
+- Preserve the failing run/job/attempt evidence before any rerun and search exact
+  test signatures and prior merged repairs.
+- In-scope or graph-caused CI errors (including post-merge `main` push failures
+  or AST/inventory guards missed by surgical PR CI) must be fixed causally
+  immediately—never merge around red/pending CI.
+- Unrelated flaky tests automatically spawn one focused **parallel flake-repair
+  workstream** off `origin/main` (reuse an existing owner or open one focused
+  issue; hand off asynchronously to `agy-issue-graph-executor` /
+  `codex-issue-graph-executor` and `github-pr-mergeable` for causal repair,
+  exact-head review, green CI, and authorized merge) without blocking unrelated
+  product nodes or eligible merges (whose own exact-head CI must still be green).
 
 Match reassessment to uncertainty and the consequences of a wrong premise,
 not ticket size or detail:
@@ -320,117 +265,41 @@ write authority. Do not make this pass routine for ordinary issue drafting.
 
 ## Performance-Sensitive Feature Contract
 
-Apply this to every performance-sensitive or performance-objective implementation,
-including new features and standalone tickets, not just optimization trackers. Embed it in the owning
-issue; a later performance-polish child is not a substitute.
+Apply this to every performance-sensitive or performance-objective implementation
+(including new features and standalone tickets) inside the owning issue. When Go
+runtime performance is material, compose with
+[Go Performance Optimization](../go-performance-optimization/SKILL.md) and
+[efficient experiments](../go-performance-optimization/references/efficient-experiments.md)
+(existing-arena/pool/buffer reuse or justified exception, route/fixture checks
+before public A/B comparison, and noncompeting overlap during experiment waits).
+When performance is primary, put diagnosis and speedup checks on the critical
+path with bounded same-host A/B baselines, run focused changed-seam safety checks
+before diagnostic profiles, and keep exhaustive qualification on a viable
+candidate while preserving per-PR CI/review/branch-protection gates.
 
-When Go runtime performance is material, use
-[Go Performance Optimization](../go-performance-optimization/SKILL.md) to select
-public-path measurements, profiling, ownership checks, and evidence gates. For
-material allocation work, carry its existing-arena/pool/buffer inventory and
-reuse-or-justified-exception acceptance into the issue. Carry only relevant
-requirements; planning alone does not require runs.
-
-For an uncertain optimization, embed a compact experiment in the owning ticket:
-observed cost, causal hypothesis, smallest intervention using existing code,
-discriminating observation, and failure/stop action. State what effect would matter
-relative to measurement noise without inventing a speedup from profile percentages.
-Order work by the cheapest evidence that can change the next decision: route and
-fixture checks, disposable prototype, natural activation and focused safety/cost
-controls, early public comparison, then qualification of a viable candidate. Use the
-[efficient experiment loop](../go-performance-optimization/references/efficient-experiments.md)
-for details. Keep speculative successors conditional; an experiment plan does not
-need a new report, framework, or issue for each step.
-
-For long-running experiments, identify a useful independent question and cheap
-prototype/check that can advance while results are pending. Record its source and
-contract prerequisites, ownership, resource needs, and stop condition in existing
-graph state. Separate measurement exclusivity from construction dependencies;
-serialize the actual shared resource or contract, not all exploration. A pending
-experiment should not block independent in-scope research or safe prototype tests.
-
-When performance is the primary outcome, put diagnosis and speedup checks on the
-graph's critical path. Establish a current public-path baseline and, where meaningful,
-an original/pre-project anchor. Compare coherent candidates with bounded runs on the
-same quiet host using equivalent semantics, commands, fixtures, and environment.
-Use short relevant profiles and path counters to select causal structural or
-integration fixes before residual micro-polish. Allocation reductions or helper-only
-wins cannot establish production performance viability.
-
-Run focused correctness and safety checks on every changed seam before diagnostic
-measurements, preserving the meaningful test-first check or allowed exception.
-Batch compatible causal fixes and reuse unchanged applicable evidence. Establish a
-stable, viable public-path candidate before exhaustive risk-relevant qualification,
-unless a changed risk or repository policy requires earlier coverage. Keep graph-wide
-qualification with the existing final evidence owner; required per-PR tests, review,
-CI, and branch-protection gates still pass before every merge. Never waive a known
-serious correctness or safety failure to pursue a speedup. This changes scheduling,
-not existing allocation, documentation, or final completion gates.
-
-- Name the production path to reuse or extend, eligibility/fallback conditions,
-  and proof that ordinary callers reach it. For an optimization, drive a meaningful
-  regression from red to green through the nearest real production entry with the
-  target profile/configuration. If equivalent outputs can hide fallback, assert
-  activation through an existing selector, counter, or artifact observable; a direct
-  helper test or helper-only benchmark cannot prove integration. For profile-dependent
-  eligibility, cover the target and important excluded/fallback classes with a small
-  representative matrix, not the full option cross-product. Avoid tests that mirror
-  the predicate or production counters added solely for tests. If a meaningful red
-  test is impractical, record why and the alternative public-path correctness and
-  activation evidence under the test-first exception; do not fabricate a failure.
-- Require an allocation audit of each added or changed hot path: allocation/copy
-  sites, frequency (per item, batch, request, or setup), ownership/lifetime, and
-  required output storage versus avoidable temporary work. Implement through the
-  existing optimized primitives and remove avoidable allocations, repeated decode,
-  materialization, and conversions before claiming completion.
-- Define allocation evidence and a budget or explicit qualitative exit criterion
-  alongside throughput/latency guardrails. Measure both allocation bytes and count
-  plus retained/peak memory when reuse or caching affects residency. Preserve
-  ownership, validation, concurrency, and durability; lower allocations alone do
-  not justify unsafe reuse, unbounded retention, or worse algorithmic complexity.
-- Require comparable before/after evidence for existing paths and representative
-  public-path evidence for the feature. Before declaring viability, use bounded
-  measurements or profiles to sample lifecycle states that can change routing or
-  dominant costs for the changed risk, not an exhaustive state cross-product.
-  State-specific wins support only state-specific claims. For genuinely new behavior,
-  preserve the old workload as a regression guardrail and measure feature-enabled incremental
-  cost plus scaling; compare equivalent semantics to a reference when available.
-  Label missing comparators honestly. Feature-off timing is not proof that the
-  new feature is optimized, and zero allocations is not a universal target.
-- Completion requires the path proof, allocation audit, measured minimization,
-  and documentation update. Profile and fix unexplained allocation growth or
-  fallback use. A justified residual cost needs evidence, alternatives considered,
-  and explicit acceptance if it exceeds the agreed budget or guardrail; a promise to optimize later or
-  an old accepted gap cannot waive the new feature's allocation audit.
+- **Public-path proof:** name the production path, eligibility/fallback
+  conditions, and public-entry red-to-green regression (or justified exception);
+  assert activation via an existing selector/counter when outputs alone could
+  hide fallback. Helper-only tests or benchmarks do not prove integration.
+- **Allocation audit & evidence:** audit added/changed hot-path allocations,
+  copies, frequency, and ownership/lifetime; implement via existing optimized
+  primitives; measure `B/op`, `allocs/op`, and retained/peak memory where caching
+  or reuse affects residency; remove avoidable allocations before completion.
+- **Comparable before/after:** require identical-command before/after evidence
+  for existing paths, or existing-path guardrail + feature-enabled incremental
+  cost/scaling for new behavior. Unexplained regressions or residual costs above
+  budget block completion unless explicitly accepted with evidence.
 
 ## Orthogonal Performance Workstreams
 
-When a measured material performance or allocation gap coexists with a correctness
-blocker, split justified independent implementation into profile-ranked completion
-packets alongside the correctness repair. Reuse existing tickets where they own the
-outcome. Do not make every optimization wait for an unrelated repair or create a
-report-only layer in place of implementation.
-
-Record each packet's causal cost and estimated public-path ceiling, pinned canonical
-source/usable contract, owner, owned paths, consumed contracts, next bounded public
-proof, and exit/failure action. Keep a concise path-and-contract conflict map in the
-existing graph state. Disjoint files alone do not prove independence. Give shared
-API, representation, lifetime, or durability decisions one contract owner and resolve
-them before affected implementation; serialize only the actual conflicting surface.
-
-Distinguish construction prerequisites from merge and final qualification gates.
-Start independent packets and eligible follow-ups provisionally from the
-recorded usable contract while correctness repair or predecessor finalization runs.
-Revalidate affected work when that contract changes. Preserve scientific authority,
-repository restrictions, and all applicable correctness gates before merge/final
-qualification; a broken workload cannot supply a valid performance claim.
-
-Stay within user authorization and execution/resource budgets. Plan measurement
-exclusivity separately from source ownership. Require early comparable public-path
-A/B evidence for throughput, `B/op`, and `allocs/op` on allocation work, existing
-allocation-domain reuse or its justified exception, and a structural alternative
-when the measured ceiling cannot meet the goal. Do not fan out speculative pools,
-arenas, or accounting machinery merely to occupy lanes.
+When a measured material performance/allocation gap coexists with a correctness
+blocker, split justified independent work into profile-ranked completion packets
+alongside the repair (reusing existing tickets where suitable). Record causal
+cost, pinned source/usable contract, owner, owned paths, consumed contracts, and
+a concise conflict map; serialize only conflicting shared contracts and
+measurement-host exclusivity. Start independent packets provisionally from usable
+contracts and revalidate if contracts change; never waive correctness, merge, or
+final qualification gates.
 
 ## Standalone Issue Workflow
 
@@ -525,7 +394,7 @@ Repo extensions preserve project-specific conventions without hardcoding them in
   exception), implement to green, refactor while green, then rerun affected
   tests and context-required performance evidence. Do not turn these phases
   into separate pushes or review waits.
-- Derive required reviewers and stop rules from repo/user policy; do not mandate all AI providers. Use `github-pr-mergeable` when available for exact-head review classification. Request review only on mature PRs (coherent code, relevant tests/benchmarks, current body, no known blockers, CI running or green); stop on a clean required result and renew only when changes or unresolved findings require it. Respect explicit review caps.
+- Derive required reviewers and stop rules from repo/user policy; do not mandate all AI providers. Require **both** programmatic exact-head gates from `github-pr-mergeable` before merge: `scripts/ci_merge_gate.py --check` (zero pending/failed/cancelled checks, no `--admin`/`--auto` bypasses, plus base-branch/sweep CI awareness and post-merge base CI self-healing) and `scripts/codex_review_gate.py --check` (or qualifying fallback). Request review only on mature PRs (coherent code, relevant tests/AST-inventory guards/benchmarks, current body, no known blockers, CI running or green); stop on a clean required result and renew only when changes or unresolved findings require it. Respect explicit review caps.
 - Record hosted Codex quota, usage-limit, rate-limit, capacity, or service unavailability as `CODEX_REVIEW_UNAVAILABLE_QUOTA`, never acceptance or a finding. An internal read-only subagent review or, when delegation cannot run, a separate same-agent mock subagent review is an acceptable fallback under [the shared contract](../github-pr-mergeable/references/internal-review-fallback.md). Record the actual mode/model, exact candidate, paths/claims, checks, findings, `ACCEPT` or `REJECT`, and no candidate edits. Later scientific or review-relevant edits require renewed review. State any explicit target-repository requirement for a separately independent reviewer, named model, or hosted-only review.
 - For executable PR packets, assign one readiness owner through required CI,
   review, authorized merge, and final verification. Pending CI/review is work in

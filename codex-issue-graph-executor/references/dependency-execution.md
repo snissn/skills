@@ -353,7 +353,8 @@ A node can be declared mergeable only when:
 - required test/benchmark evidence covers the final candidate, with justified
   reuse or affected/policy-required reruns;
 - PR body and comments no longer rely on speculative predecessor facts;
-- latest-head CI and review state are acceptable;
+- latest-head CI and review state are acceptable, proven by running `github-pr-mergeable/scripts/ci_merge_gate.py --repo <OWNER>/<REPO> --pr <PR> --head <FULL_HEAD_SHA> --base-branch <BASE> --check` (exit `0`; zero pending/failed/cancelled checks; never use `--admin`/`--auto` to bypass failing or still-running checks, and never waive a red check by calling it a flake);
+- if `ci_merge_gate.py` reports `base_ci_state == "failing"` on `<BASE>` push or scheduled sweep runs (at pre-merge, post-merge, or sync windows), immediately inspect `failed_jobs` via `log_cmd`: repair graph-caused regressions causally on `origin/<BASE>` before stacking more merges, or dispatch a parallel `origin/<BASE>` flake-repair workstream for unrelated flakes;
 - when Codex is required and no policy-permitted replacement applies, the shared `github-pr-mergeable/scripts/codex_review_gate.py --check` classifier reports clean for the exact head; a clean Codex issue comment is sufficient, while any later unresolved Codex thread blocks;
 - for hosted quota/service unavailability, apply SKILL.md's
   `CODEX_REVIEW_UNAVAILABLE_QUOTA` and the documented internal subagent or

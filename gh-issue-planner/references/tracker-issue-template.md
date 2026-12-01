@@ -260,7 +260,8 @@ State the repo-specific policy discovered from `AGENTS.md`, `CONTRIBUTING.md`, P
 
 - [ ] Work must happen on a topic branch unless repo policy says otherwise.
 - [ ] Direct pushes to protected/default branches are prohibited unless explicitly authorized by repo policy and the user.
-- [ ] PRs must be mergeable before merge: latest-head CI, focused tests, benchmark evidence when relevant, and AI/code-review findings resolved or explicitly rejected with rationale.
+- [ ] PRs must be mergeable before merge: `github-pr-mergeable/scripts/ci_merge_gate.py --check` exit `0` (all exact-head checks/workflows green; zero pending/failed/cancelled checks; no `--admin`/`--auto` check bypasses), `codex_review_gate.py --check` exit `0` (or qualifying fallback), focused + AST/inventory guard tests, benchmark evidence when relevant, and AI/code-review findings resolved or explicitly rejected with rationale.
+- [ ] Post-merge base-branch CI (`ci_merge_gate.py --base-branch <BASE>`) is verified after merges; any CI error caused by the graph is fixed automatically, and any unrelated flaky test spawns a parallel `origin/<BASE>` flake-repair workstream.
 - [ ] Codex or other review-credit-consuming AI reviews are requested only after the PR is mature enough to avoid review-credit churn: coherent code, focused tests, required benchmark evidence or rationale, current PR body/status evidence, no known local blockers, and latest-head CI running or green.
 - [ ] Human approval or maintainer approval requirement is stated when required by repo policy.
 - [ ] Self-merge policy is stated when relevant.
