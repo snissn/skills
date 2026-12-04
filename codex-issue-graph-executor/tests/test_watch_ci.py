@@ -486,6 +486,96 @@ class WatchTests(unittest.TestCase):
             with self.assertRaises(w.WatchError):
                 w.gh_json(["graphql"], None)
 
+    def test_auto_pin_resolves_head_and_base_and_watches(self):
+        parsed = w.parse_args(["--repo", "o/r", "--pr", "1", "--auto-pin"])
+        self.assertIsNone(parsed.head)
+        self.assertIsNone(parsed.base)
+        pr_payload = {
+            "head": {"sha": HEAD},
+            "base": {"sha": BASE, "ref": "main"},
+        }
+        green = snapshot(check(status="COMPLETED", conclusion="SUCCESS"))
+        output = io.StringIO()
+        with patch.object(w, "gh_json", return_value=pr_payload), \
+             patch.object(w, "read_snapshot", side_effect=[green, green]), \
+             contextlib.redirect_stdout(output):
+            code = w.watch(parsed)
+        self.assertEqual(code, 0)
+        lines = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(lines[0]["event"], "watching")
+        self.assertEqual(lines[0]["head"], HEAD)
+        self.assertEqual(lines[0]["base"], BASE)
+        self.assertEqual(lines[-1]["event"], "ci_success")
+
+    def test_auto_pin_requires_pr(self):
+        with self.assertRaises(SystemExit):
+            w.parse_args(["--repo", "o/r", "--run-id", "10", "--auto-pin"])
+
+    def test_graphql_rate_limit_falls_back_to_rest_for_success_and_failure(self):
+        rest_pr = {
+            "state": "open",
+            "merged": False,
+            "draft": False,
+            "mergeable": True,
+            "html_url": "https://example.invalid/pr/1",
+            "head": {"sha": HEAD},
+            "base": {"sha": BASE, "ref": "main"},
+        }
+        rest_ref = {"object": {"sha": BASE}}
+        rest_runs_fail = [{
+            "check_runs": [{
+                "id": 77,
+                "name": "unit",
+                "status": "completed",
+                "conclusion": "failure",
+                "started_at": "2026-10-29T00:00:00Z",
+                "completed_at": "2026-10-29T00:01:00Z",
+                "details_url": "https://example.invalid/job/77",
+            }],
+        }]
+        rest_runs_ok = [{
+            "check_runs": [{
+                "id": 78,
+                "name": "unit",
+                "status": "completed",
+                "conclusion": "success",
+                "started_at": "2026-10-29T00:00:00Z",
+                "completed_at": "2026-10-29T00:01:00Z",
+                "details_url": "https://example.invalid/job/78",
+            }],
+        }]
+        rest_status = {"statuses": []}
+
+        def fake_gh(cmd, _deadline):
+            if cmd and cmd[0] == "graphql":
+                raise w.GraphQLRateLimitError("rate limit exceeded")
+            if cmd[0].endswith("/pulls/1"):
+                return rest_pr
+            if cmd[0].endswith("/git/ref/heads/main"):
+                return rest_ref
+            if "check-runs" in cmd[0]:
+                return rest_runs_fail
+            return rest_status
+
+        with patch.object(w, "gh_json", side_effect=fake_gh):
+            snap = w.read_pr(args(), None)
+        ev = w.evaluate(args(), snap)
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev[0], "failure")
+        self.assertEqual(ev[1], 1)
+
+        def fake_gh_ok(cmd, _deadline):
+            if "check-runs" in cmd[0]:
+                return rest_runs_ok
+            return fake_gh(cmd, _deadline)
+
+        with patch.object(w, "gh_json", side_effect=fake_gh_ok):
+            snap_ok = w.read_pr(args(), None)
+        ev_ok = w.evaluate(args(), snap_ok)
+        self.assertIsNotNone(ev_ok)
+        self.assertEqual(ev_ok[0], "ci_success")
+        self.assertEqual(ev_ok[1], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

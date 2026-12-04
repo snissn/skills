@@ -1,8 +1,11 @@
 # Quiet CI notifications
 
-Use `scripts/watch_ci.py` when CI is running and the readiness owner can continue
-useful graph or merge preparation. It uses Python 3.10+ and authenticated `gh api`
-reads. It never edits a PR, reruns/cancels a workflow, requests review, or merges.
+Use `github-pr-mergeable/scripts/watch_ci.py` (also symlinked at
+`codex-issue-graph-executor/scripts/watch_ci.py`) when CI is running and the
+readiness owner can continue useful graph or merge preparation. It uses Python
+3.10+ and authenticated `gh api` reads (automatically falling back to GitHub
+REST if GraphQL is rate-limited). It never edits a PR, reruns/cancels a
+workflow, requests review, or merges.
 
 Pin the full PR head and base SHAs already recorded in the readiness packet. Each
 PR snapshot independently reads the live repository base-branch ref target:
@@ -18,10 +21,15 @@ ruleset, test-merge, or merge-queue contract. Run-only mode cannot monitor a PR 
 or branch movement: include `--pr` and `--base` when those identities matter.
 
 ```bash
-python3 "${SKILLS_ROOT:-${HOME}/.codex/skills}/codex-issue-graph-executor/scripts/watch_ci.py" \
+# Explicit SHA-pinned watch (preferred when SHAs/run IDs are already recorded):
+python3 "${SKILLS_ROOT:-${HOME}/.codex/skills}/github-pr-mergeable/scripts/watch_ci.py" \
   --repo OWNER/REPO --pr 123 --head FULL_HEAD_SHA --base FULL_BASE_SHA \
   --run-id 456 --run-attempt 456:1 --require-check 'unit tests' \
-  --max-wait 50
+  --poll-interval 20 --max-wait 50
+
+# Quick PR auto-pin watch (resolves and pins current head/base SHAs once at start):
+python3 "${SKILLS_ROOT:-${HOME}/.codex/skills}/github-pr-mergeable/scripts/watch_ci.py" \
+  --repo OWNER/REPO --pr 123 --auto-pin --poll-interval 20 --max-wait 3600
 ```
 
 The default foreground deadline is 50 seconds, including requests; each request

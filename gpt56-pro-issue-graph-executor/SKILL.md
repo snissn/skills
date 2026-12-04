@@ -361,3 +361,13 @@ Report:
 - local source/build method and any network/tool fallback;
 - active-lane strategy used;
 - exact dispatchable nodes for the next idempotent invocation.
+## Quiet Fail-Fast CI Watching
+
+Never block on bare `gh run watch` or `gh pr checks --watch`. Watch PR CI quietly and fail-fast with the bundled watcher (automatically falls back to REST if GraphQL is rate-limited):
+
+```bash
+python3 "${SKILLS_ROOT:-${HOME}/.codex/skills}/github-pr-mergeable/scripts/watch_ci.py" \
+  --repo <OWNER>/<REPO> --pr <PR> --auto-pin --poll-interval 20 --max-wait 3600
+```
+
+Inspect an early failed job log immediately via `gh api /repos/<OWNER>/<REPO>/actions/jobs/<JOB_ID>/logs`. Only if `watch_ci.py` is unavailable, fall back to `gh pr checks <PR> --repo <OWNER>/<REPO> --watch --fail-fast -i 20`. Before merging, run both `github-pr-mergeable/scripts/ci_merge_gate.py --check` and `github-pr-mergeable/scripts/codex_review_gate.py --check`.
