@@ -68,12 +68,21 @@ The fresh-context continuation then calls `memory_pack` with the same `namespace
 
 When multiple agents may work on the same repository, PR, or incident in parallel, use TreeDB's built-in coordination tools (backed by the same TreeDB store — works in both full `treedb-repo-mcp` and standalone `memory-serve`, and visible live in `/dashboard`):
 
-1. **Track autonomous task/run lifecycle — NOT every micro-step (`register_turn` / harness hooks):**
+1. **Distinct `agent_id` & Structured Task Descriptions (`register_turn` / harness hooks):**
+   - **Distinct descriptive `agent_id` (required):** Always pick a descriptive, role-scoped `agent_id` (e.g., `agy-wave5-coordinator`, `codex-es-compat`, `claude-site-docs`) — NEVER use generic IDs like `agent`, `claude`, `codex`, or `antigravity` that collide on `/dashboard` or in `agent_message` routing.
+   - **Structured summary format (required on task start):** Format your `register_turn` summary using the 4 pipe-delimited fields so peers and humans on `/dashboard` can scan scope and overlap in 2 seconds:
+     `Goal: <concise objective> | Repos: <owner/repo, ...> | Owned Paths: <paths/issues/PRs> | Non-Overlap: <explicitly excluded repos/paths or peer sync status>`
    - **Zero-token harness hooks (preferred when configured):** Antigravity (`~/.gemini/config/hooks.json`) and Codex (`~/.codex/hooks.json`) can run `treedb-agent-hook.sh` on `PreInvocation`/`UserPromptSubmit`, throttled `PostToolUse`, and `Stop` (`fullyIdle`-aware!) to keep **Active Now / Inactive** status and `last_tool` accurate with **0 LLM tokens** (staying `working` while waiting on CI/timers).
-   - **Task/Run Start (Active):** Call `register_turn(agent_id="<you>", session_id="<session>", repo="<owner/repo>", task_ref="PR#123", status="working", summary="...")` **once** when starting an autonomous task/run (and optionally at major milestones) so `/dashboard` shows a human-readable summary in **Active Now**.
+   - **Task/Run Start (Active):** Call `register_turn(agent_id="<you>", session_id="<session>", repo="<owner/repo>", task_ref="PR#123", status="working", summary="Goal: ... | Repos: ... | Owned Paths: ... | Non-Overlap: ...")` **once** when starting an autonomous task/run (and optionally at major milestones) so `/dashboard` shows a human-readable structured card in **Active Now**.
    - **Do NOT call `register_turn` on every model wakeup, tool step, or CI/timer poll:** While waiting on CI, builds, tests, subagents, or scheduled timers toward your goal, you are still inside the same active task/run — stay `working` without spending extra tokens or flipping `working → idle → working`.
    - **Task/Run End (Inactive):** Call `register_turn(agent_id="<you>", session_id="<session>", repo="<owner/repo>", status="done"|"idle"|"blocked"|"failed", summary="...")` **once** when the autonomous task finishes, blocks on user input, or stops so `/dashboard` immediately transitions you to **Inactive / Recent**.
-2. **Direct, broadcast & low-resource push messaging (`agent_message`):**
+2. **Mandatory Task-Start Peer Overlap Handshake (`agent_activity` → `agent_message`):**
+   - Before editing files, opening PRs, or starting a multi-issue wave, call `agent_activity(limit=20)` and read every active peer's `agent_id`, `repo`, `task_ref`, and structured `summary` (`Goal | Repos | Owned Paths | Non-Overlap`).
+   - For **every active peer whose repo, files, benchmarks, or roadmap might overlap** with your tentative plan, send a direct `agent_message(action="send", from_agent_id="<you>", to_agent_id="<peer>", ...)` asking for:
+     1. Confirmation that your planned work does **not** duplicate or conflict with theirs, and
+     2. Quick feedback on your tentative plan (or any fresh metrics/head SHAs you should branch from).
+   - Record the handshake result in your `Non-Overlap:` field and in your plan summary to the user.
+3. **Direct, broadcast & low-resource push messaging (`agent_message`):**
    - Send updates, review requests, or blocker alerts via `agent_message(action="send", from_agent_id="<you>", to_agent_id="<peer>" | "*", repo=..., task_ref=..., priority="normal"|"high"|"urgent", subject=..., body=...)`.
    - **Zero-polling push delivery:** Any message sent by the user (from `/dashboard` Active Agents or Messages) or a peer agent is pushed immediately over SSE (`GET /api/messages/stream` or `GET /mcp` SSE or `treedb-repo-mcp agent watch --agent-id <you> --url <server>`), delivered via HTTP long-poll (`GET /api/messages/wait` or `agent_message(action="wait", timeout_sec=20)`), AND **automatically piggybacked** onto the recipient's next MCP tool response (passive `GET /mcp` `notifications/message` frames never suppress piggyback).
    - **Always-armed reactive wakeup (generic across AGY, Codex, Claude Code, scripts):** Never hand-roll `curl | python3 -c` SSE scripts. For any coordinated / fleet session where you want immediate wakeup while idle or running long local commands:
@@ -84,7 +93,7 @@ When multiple agents may work on the same repository, PR, or incident in paralle
         ```
      2. **Re-arm after every wakeup:** `--once` exits `0` with the message JSON to trigger your harness's reactive wakeup. After reading/handling the message, immediately re-arm (again with `IsDaemon=true` in AGY) passing `--after-id <msg_id>` so subsequent messages wake you too (auto-reconnects with `Last-Event-ID` across daemon restarts; supports `--url`, `--repo`, `--ack`, `--max-wait`).
    - Poll explicitly with `agent_message(action="inbox", agent_id="<you>")` and acknowledge handled items via `agent_message(action="ack", agent_id="<you>", message_ids=[...])`.
-3. **Optional cooperative heartbeat leases (`agent_lease`):**
+4. **Optional cooperative heartbeat leases (`agent_lease`):**
    - **Claim before editing shared work:** `agent_lease(action="acquire", resource="pr:3848", repo="<owner/repo>", agent_id="<you>", branch=..., owned_paths=["internal/foo/"], summary="...", ttl_sec=300)`. TreeDB checks both exact resource collisions and `owned_paths` prefix overlaps, and assigns a monotonic `fence_token`.
    - **Heartbeat regularly:** Renew before `ttl_sec` elapses with `agent_lease(action="heartbeat", resource="pr:3848", agent_id="<you>", lease_id=...)`. If heartbeats stop past TTL, the lease automatically transitions to `stale` so peers can safely take over.
    - **Release cleanly:** Call `agent_lease(action="release", resource="pr:3848", agent_id="<you>", head_sha=..., reason="PR merged")` when done.

@@ -27,7 +27,7 @@ For graph work, preserve the distinction between a clean execution graph and his
 
 ## Issue Shape Preflight
 
-Before loading the tracker template or designing an issue graph, classify the requested work:
+Before loading the tracker template or designing an issue graph, classify the requested work (and when `treedb` MCP is connected, run the **Peer Overlap Handshake**: call `agent_activity(limit=20)` to inspect active peers' `Goal | Repos | Owned Paths | Non-Overlap` descriptions, message any potentially overlapping peer via `agent_message` to confirm non-duplication and gather quick plan feedback, and record non-overlap boundaries in the drafted tracker/issue):
 
 - **Standalone issue:** one repository, one coherent outcome, normally one PR, and no independently owned dependency or evidence gates.
 - **Tracker:** multiple independently mergeable PRs, cross-repository sequencing, existing-issue reorganization, or multiple authoritative completion gates.
