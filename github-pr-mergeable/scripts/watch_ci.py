@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import signal
 import subprocess
@@ -307,17 +308,21 @@ def evaluate(args, snapshot, baseline=None):
     """Return (event, exit code, details), or None while still pending."""
     pr = snapshot.get("pr")
     if pr:
-        if pr["headRefOid"] != args.head or pr["baseRefOid"] != args.base:
+        ignore_base = bool(getattr(args, "ignore_base_advance", False))
+        if pr["headRefOid"] != args.head:
+            return "superseded", 3, {"head": pr["headRefOid"], "base": pr["baseRefOid"]}
+        if not ignore_base and pr["baseRefOid"] != args.base:
             return "superseded", 3, {"head": pr["headRefOid"], "base": pr["baseRefOid"]}
         if baseline and pr["baseRefName"] != baseline["pr"]["baseRefName"]:
             return "superseded", 3, {"reason": "base branch changed"}
         if pr["state"] != "OPEN":
             return "pr_closed", 4, {"state": pr["state"]}
-        if not pr.get("baseBranchOid"):
-            raise WatchError("Live base branch target missing; cannot verify base identity")
-        if pr["baseBranchOid"] != args.base:
-            return "superseded", 3, {"reason": "live base branch advanced", "base": pr["baseBranchOid"],
-                                      "pr_base": pr["baseRefOid"], "base_ref": pr["baseRefName"]}
+        if not ignore_base:
+            if not pr.get("baseBranchOid"):
+                raise WatchError("Live base branch target missing; cannot verify base identity")
+            if pr["baseBranchOid"] != args.base:
+                return "superseded", 3, {"reason": "live base branch advanced", "base": pr["baseBranchOid"],
+                                          "pr_base": pr["baseRefOid"], "base_ref": pr["baseRefName"]}
         if pr["isDraft"] or pr["mergeable"] == "CONFLICTING" or pr["reviewDecision"] == "CHANGES_REQUESTED":
             return "intervention", 4, {"draft": pr["isDraft"], "mergeable": pr["mergeable"],
                                         "review_decision": pr["reviewDecision"]}
@@ -335,6 +340,8 @@ def evaluate(args, snapshot, baseline=None):
         expected_attempt = args.run_attempt.get(run["id"])
         if expected_attempt is not None and run["run_attempt"] != expected_attempt:
             return "superseded", 3, {"run_id": run["id"], "attempt": run["run_attempt"]}
+        wait_run_done = bool(getattr(args, "wait_for_run_completion", False))
+        run_status = run["status"].lower()
         for job in run.get("jobs", []):
             ready = ready and job["status"].lower() == "completed"
             conclusion = (job["conclusion"] or "").lower()
@@ -345,8 +352,12 @@ def evaluate(args, snapshot, baseline=None):
                        "scope": "explicit_workflow",
                        "required": required}
             if conclusion in {"failure", "timed_out", "startup_failure"}:
+                if wait_run_done and run_status != "completed":
+                    continue
                 return "failure", 1, details
             if conclusion == "cancelled":
+                if wait_run_done and run_status != "completed":
+                    continue
                 return "cancelled", 5, details
             if conclusion in {"action_required", "stale"}:
                 return "intervention", 4, details
@@ -407,10 +418,51 @@ def evaluate(args, snapshot, baseline=None):
     if set(args.require_check) - names:
         ready = False
     if ready:
+        if getattr(args, "watch_codex", False) and args.pr:
+            codex_result = check_codex_review_gate(args)
+            if codex_result is None:
+                return None
+            c_event, c_code, c_details = codex_result
+            return c_event, c_code, {
+                "checks": len(snapshot.get("checks", [])),
+                "run_ids": args.run_id,
+                "merge_authorized": False,
+                "acknowledged_advisory_check_ids": sorted(acknowledged),
+                **c_details,
+            }
         return "ci_success", 0, {"checks": len(snapshot.get("checks", [])),
                                  "run_ids": args.run_id, "merge_authorized": False,
                                  "acknowledged_advisory_check_ids": sorted(acknowledged)}
     return None
+
+
+def check_codex_review_gate(args):
+    """Run sibling codex_review_gate.py when --watch-codex is set.
+
+    Returns None while Codex/CodeRabbit review is still pending/running,
+    ("ci_and_codex_success", 0, ...) when both CI and review are clean, or
+    ("codex_intervention", 4, ...) when findings/unavailable require action.
+    """
+    gate_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "codex_review_gate.py")
+    proc = subprocess.run(
+        [sys.executable, gate_path, "--repo", args.repo, "--pr", str(args.pr), "--check"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
+    )
+    try:
+        payload = json.loads(proc.stdout) if proc.stdout.strip() else {}
+    except json.JSONDecodeError:
+        payload = {"raw_output": proc.stdout[:300]}
+    state = payload.get("state", "")
+    if proc.returncode == 0 and payload.get("clean"):
+        return "ci_and_codex_success", 0, {"codex_state": state, "coderabbit_state": payload.get("coderabbit_state")}
+    if state in {"running", "pending", "coderabbit_pending", "not_requested"}:
+        return None
+    return "codex_intervention", 4, {
+        "codex_state": state,
+        "codex_action": payload.get("action", ""),
+        "unresolved_codex_threads": len(payload.get("unresolved_codex_threads") or []),
+        "unresolved_coderabbit_threads": len(payload.get("unresolved_coderabbit_threads") or []),
+    }
 
 
 def emit(args, event, **details):
@@ -537,6 +589,12 @@ def parse_args(argv=None):
     parser.add_argument("--base", help="Pinned full base SHA; required with --pr unless --auto-pin is set")
     parser.add_argument("--auto-pin", action="store_true",
                         help="With --pr, resolve and pin current head/base SHAs once at watch start")
+    parser.add_argument("--ignore-base-advance", action="store_true",
+                        help="With --pr, do not exit 3 on unrelated base-branch advances unless PR conflicts or head changes")
+    parser.add_argument("--wait-for-run-completion", action="store_true",
+                        help="With --run-id, wait for an in-progress run with failed jobs to complete before exiting 1 so gh run rerun --failed works immediately")
+    parser.add_argument("--watch-codex", action="store_true",
+                        help="With --pr, also wait for codex_review_gate.py after CI checks go green (exits 0 on clean, 4 on findings/unavailable)")
     parser.add_argument("--run-id", type=int, action="append", default=[])
     parser.add_argument("--run-attempt", action="append", default=[], metavar="RUN_ID:ATTEMPT",
                         help="Pin an already recorded attempt, especially when resuming")

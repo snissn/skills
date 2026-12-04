@@ -13,8 +13,11 @@ Drive eligible GitHub PRs to objective mergeable readiness. Merge **only** when 
 SKILLS="${SKILLS_ROOT:-${CODEX_HOME:-${HOME}/.codex}/skills}"
 
 # 1. Watch CI quietly & fail-fast (wakes on first failed job; REST fallback on GraphQL rate limit):
+#    Pass --ignore-base-advance on busy repos so unrelated main merges don't abort with exit 3.
+#    Add --watch-codex to wait for BOTH CI + @codex review in one background watcher.
+#    With --run-id, add --wait-for-run-completion so gh run rerun --failed works immediately on exit 1.
 python3 "$SKILLS/github-pr-mergeable/scripts/watch_ci.py" \
-  --repo <OWNER>/<REPO> --pr <PR> --auto-pin --poll-interval 20 --max-wait 3600
+  --repo <OWNER>/<REPO> --pr <PR> --auto-pin --ignore-base-advance --poll-interval 20 --max-wait 3600
 # (Or pin explicit SHAs/runs: --head <HEAD_SHA> --base <BASE_SHA> --run-id <RUN_ID> --run-attempt <RUN_ID>:1)
 
 # 2. Fetch early failed job log immediately while sibling jobs still run:
@@ -28,6 +31,7 @@ python3 "$SKILLS/github-pr-mergeable/scripts/ci_merge_gate.py" \
   --repo <OWNER>/<REPO> --pr <PR> --head <FULL_HEAD_SHA> --base-branch <BASE> --check
 
 # 5. Hard exact-head AI review gate (Codex + CodeRabbit + all unresolved threads; MUST exit 0):
+#    Add --resolve-addressed-threads to auto-resolve old bot threads that already have a reply once exact-head Codex is clean.
 python3 "$SKILLS/github-pr-mergeable/scripts/codex_review_gate.py" \
   --repo <OWNER>/<REPO> --pr <PR> --check
 ```
@@ -61,11 +65,12 @@ A PR is mergeable **only** when latest-head evidence proves all of:
 ## Mandatory Local Pre-Push Gate & CI Discipline
 
 Before **every** `git push`:
-- Run formatter (`gofmt -l` for Go), static analysis (`go vet`), focused package tests, and non-import AST/inventory/doc guards (`make docs-check`, `TreeDB/internal/authorityinventory`, `TreeDB/docs`, etc.).
+- Run formatter (`gofmt -l` for Go), static analysis (`go vet`), focused package tests, and non-import AST/inventory/doc guards (`make docs-check`, `TreeDB/internal/authorityinventory`, `TreeDB/docs`, etc.). When running cross-repo `go get github.com/snissn/<repo>@<fresh_sha>`, set `GOPRIVATE=github.com/snissn/*` to avoid `sum.golang.org` 404s.
+- **Cross-OS filesystem/inode check:** When touching filesystem, inode, `os.Rename`, WAL, or `mmap` code, explicitly audit Windows open-handle `os.Rename` restrictions and Linux-only paths (e.g. `FixedWALCreationSupported()`) before pushing.
 - Keep incomplete iterations in **Draft PRs**; rely on surgical PR CI for ordinary changes and opt into `[ci full]`/`ci:full` when touching high-risk internals or running post-sprint qualification.
 - Watch CI asynchronously via `scripts/watch_ci.py` (never bare `gh pr checks --watch` or `gh run watch` without `--fail-fast`; see [ci-watcher.md](../codex-issue-graph-executor/references/ci-watcher.md)).
 - On an early failure, fetch logs immediately via `gh api /repos/<OWNER>/<REPO>/actions/jobs/<JOB_ID>/logs` and diagnose locally while sibling shards finish.
-- For recurring/flaky failures, follow [references/recurring-ci-flakes.md](references/recurring-ci-flakes.md): capture failing run/job/attempt logs **before** any `gh run rerun --failed` and launch an async bounded flake-repair lane off `origin/main`.
+- **Flake-on-sight discipline:** For recurring/flaky failures, follow [references/recurring-ci-flakes.md](references/recurring-ci-flakes.md): capture failing run/job/attempt logs **before** any `gh run rerun --failed` and immediately file/spawn an async flake-repair lane off `origin/main` whenever `--failed` is needed.
 - For timeout repairs, validate once at the original clock scope (test vs package vs job) before pushing.
 - Cancel stale non-head runs when safe; never cancel the only active CI for a current PR head unless pushing a newer head.
 

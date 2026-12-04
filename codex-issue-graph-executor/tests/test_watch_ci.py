@@ -576,6 +576,83 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(ev_ok[0], "ci_success")
         self.assertEqual(ev_ok[1], 0)
 
+    def test_ignore_base_advance_allows_unrelated_main_move(self):
+        snap = {
+            "pr": {
+                "headRefOid": "a" * 40,
+                "baseRefOid": "b" * 40,
+                "baseBranchOid": "c" * 40,
+                "baseRefName": "main",
+                "state": "OPEN",
+                "isDraft": False,
+                "mergeable": "MERGEABLE",
+                "reviewDecision": "",
+            },
+            "checks": [
+                {"__typename": "CheckRun", "name": "ci", "status": "COMPLETED", "conclusion": "SUCCESS", "isRequired": True, "databaseId": 1}
+            ],
+            "runs": [],
+        }
+        a = args("--ignore-base-advance")
+        ev = w.evaluate(a, snap)
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev[0], "ci_success")
+        self.assertEqual(ev[1], 0)
+        # Conflicting mergeable still triggers intervention even with --ignore-base-advance.
+        snap["pr"]["mergeable"] = "CONFLICTING"
+        ev_conflict = w.evaluate(a, snap)
+        self.assertEqual(ev_conflict[0], "intervention")
+        self.assertEqual(ev_conflict[1], 4)
+
+    def test_wait_for_run_completion_defers_job_failure_until_run_done(self):
+        snap = {
+            "checks": [],
+            "runs": [{
+                "id": 99,
+                "head_sha": "a" * 40,
+                "run_attempt": 1,
+                "workflow_id": 7,
+                "status": "in_progress",
+                "conclusion": "",
+                "jobs": [
+                    {"id": 1, "name": "shard-1", "status": "completed", "conclusion": "failure"},
+                    {"id": 2, "name": "shard-2", "status": "in_progress", "conclusion": ""},
+                ],
+            }],
+        }
+        a = w.parse_args(["--repo", "o/r", "--head", "a" * 40, "--run-id", "99", "--wait-for-run-completion"])
+        self.assertIsNone(w.evaluate(a, snap))
+        snap["runs"][0]["status"] = "completed"
+        snap["runs"][0]["conclusion"] = "failure"
+        ev = w.evaluate(a, snap)
+        self.assertEqual(ev[0], "failure")
+        self.assertEqual(ev[1], 1)
+
+    def test_watch_codex_waits_while_running_then_succeeds(self):
+        snap = {
+            "pr": {
+                "headRefOid": "a" * 40,
+                "baseRefOid": "b" * 40,
+                "baseBranchOid": "b" * 40,
+                "baseRefName": "main",
+                "state": "OPEN",
+                "isDraft": False,
+                "mergeable": "MERGEABLE",
+                "reviewDecision": "",
+            },
+            "checks": [
+                {"__typename": "CheckRun", "name": "ci", "status": "COMPLETED", "conclusion": "SUCCESS", "isRequired": True, "databaseId": 1}
+            ],
+            "runs": [],
+        }
+        a = args("--watch-codex")
+        with patch.object(w, "check_codex_review_gate", return_value=None):
+            self.assertIsNone(w.evaluate(a, snap))
+        with patch.object(w, "check_codex_review_gate", return_value=("ci_and_codex_success", 0, {"codex_state": "clean"})):
+            ev = w.evaluate(a, snap)
+            self.assertEqual(ev[0], "ci_and_codex_success")
+            self.assertEqual(ev[1], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

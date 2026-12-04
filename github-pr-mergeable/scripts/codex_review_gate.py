@@ -912,7 +912,71 @@ def self_test() -> None:
     result = classify(_fixture(head=head, comments=[structured_clean], threads=[other_unresolved], check_runs=[cr_success]))
     assert not result["clean"] and result["state"] == "findings" and len(result["unresolved_other_threads"]) == 1
 
+    # resolve_addressed_bot_threads resolves bot threads with a non-bot reply and skips unanswered bot threads.
+    replied_bot_thread = {
+        "id": "cr-replied-1",
+        "isResolved": False,
+        "comments": {"nodes": [
+            {"author": cr_bot, "body": "<!-- coderabbit -->\nMinor finding", "url": "cr-2"},
+            {"author": {"login": "snissn"}, "body": "Fixed in next commit", "url": "u-2"},
+        ]},
+    }
+    unreplied_bot_thread = {
+        "id": "cr-unreplied-1",
+        "isResolved": False,
+        "comments": {"nodes": [{"author": cr_bot, "body": "<!-- coderabbit -->\nStill open", "url": "cr-3"}]},
+    }
+    resolved = resolve_addressed_bot_threads(
+        {"threads": [replied_bot_thread, unreplied_bot_thread]},
+        codex_logins=DEFAULT_CODERABBIT_LOGINS,
+        fetch=lambda _args: {"data": {"resolveReviewThread": {"thread": {"id": "cr-replied-1", "isResolved": True}}}},
+    )
+    assert resolved == ["cr-replied-1"] and replied_bot_thread["isResolved"] and not unreplied_bot_thread["isResolved"]
+
     print("codex_review_gate self-test: PASS")
+
+
+def _resolve_review_thread(thread_id: str, fetch: Any = None) -> bool:
+    """Resolve a single GraphQL pullRequestReviewThread by node ID."""
+    fetch = fetch or _gh_json
+    mutation = """
+mutation($threadId:ID!){
+  resolveReviewThread(input:{threadId:$threadId}){
+    thread{id isResolved}
+  }
+}"""
+    payload = fetch(["api", "graphql", "-f", f"query={mutation}", "-F", f"threadId={thread_id}"])
+    return bool(((payload or {}).get("data") or {}).get("resolveReviewThread", {}).get("thread", {}).get("isResolved"))
+
+
+def resolve_addressed_bot_threads(
+    data: dict[str, Any],
+    *,
+    codex_logins: set[str],
+    fetch: Any = None,
+) -> list[str]:
+    """Resolve unresolved Codex/CodeRabbit threads that already have a non-bot reply."""
+    bot_logins = {login.lower() for login in (codex_logins | DEFAULT_CODERABBIT_LOGINS)}
+    resolved_ids: list[str] = []
+    for thread in data.get("threads", []):
+        if thread.get("isResolved"):
+            continue
+        tid = thread.get("id", "")
+        if not tid:
+            continue
+        raw_comments = thread.get("comments") or []
+        if isinstance(raw_comments, dict):
+            raw_comments = raw_comments.get("nodes") or []
+        valid = [c for c in raw_comments if isinstance(c, dict)]
+        if not valid:
+            continue
+        has_bot = any(_is_codex_login(_login(c.get("author")), bot_logins) for c in valid)
+        has_reply = any(not _is_codex_login(_login(c.get("author")), bot_logins) for c in valid[1:])
+        if has_bot and has_reply:
+            if _resolve_review_thread(tid, fetch=fetch):
+                thread["isResolved"] = True
+                resolved_ids.append(tid)
+    return resolved_ids
 
 
 def main() -> int:
@@ -931,6 +995,11 @@ def main() -> int:
         action="store_true",
         help="override an explicit hard lifetime cap only after user/repository authorization",
     )
+    parser.add_argument(
+        "--resolve-addressed-threads",
+        action="store_true",
+        help="resolve unresolved Codex/CodeRabbit review threads that already have a non-bot reply when exact-head Codex review is clean",
+    )
     parser.add_argument("--check", action="store_true", help="exit 2 unless the review gate is clean")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -943,8 +1012,9 @@ def main() -> int:
 
     configured = DEFAULT_CODEX_LOGINS | set(args.codex_login)
     try:
+        live = fetch_live(args.repo, args.pr)
         result = classify(
-            fetch_live(args.repo, args.pr),
+            live,
             codex_logins=configured,
             retry_after_minutes=args.retry_after_minutes,
             max_requests=args.max_requests,
@@ -954,6 +1024,21 @@ def main() -> int:
             warn_finding_heads=args.warn_finding_heads,
             allow_after_churn=args.allow_after_churn,
         )
+        if args.resolve_addressed_threads and result.get("codex_clean") and not result.get("clean"):
+            resolved_ids = resolve_addressed_bot_threads(live, codex_logins=configured)
+            if resolved_ids:
+                result = classify(
+                    live,
+                    codex_logins=configured,
+                    retry_after_minutes=args.retry_after_minutes,
+                    max_requests=args.max_requests,
+                    max_total_requests=args.max_total_requests,
+                    max_finding_heads=args.max_finding_heads,
+                    warn_total_requests=args.warn_total_requests,
+                    warn_finding_heads=args.warn_finding_heads,
+                    allow_after_churn=args.allow_after_churn,
+                )
+                result["auto_resolved_thread_ids"] = resolved_ids
     except (AttributeError, KeyError, RuntimeError, TypeError, ValueError, json.JSONDecodeError) as error:
         print(json.dumps({"state": "error", "error": str(error)}, indent=2))
         return 1
