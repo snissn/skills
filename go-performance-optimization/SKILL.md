@@ -61,6 +61,10 @@ samples. An unexecuted benchmark is not a product regression or a gate rerun.
 For a planning request, capture the evidence gaps and smallest useful experiment;
 do not launch a benchmark campaign merely to draft an issue.
 
+## Coordinate Exclusive Measurement Custody (`compute_lease` / `compute_host`)
+
+Before running benchmarks or CPU/memory profiles on shared LAN servers (`host185`, `host111`, `host171`) or ephemeral EC2 benchmark instances, acquire an exclusive compute lease via `treedb` MCP (`compute_lease(action="acquire", auto_pick=true, workload="bench", ...)` or explicit `host_id`) so concurrent builds/tests cannot contaminate measurements, and release it immediately after artifacts are transferred. When spinning up an ephemeral EC2 benchmark box, register it with `compute_host(action="register", kind="cloud", provider="aws", instance_type=..., ssh_target=..., tags=["ec2","bench","linux"], ttl_sec=...)` and remove it on teardown. Never run background host monitoring or SSH polling against a host holding an active exclusive benchmark lease.
+
 ## Release Benchmark Storage During Execution
 
 Before a run, put generated DBs, fixture copies, binaries, caches, and staging
