@@ -177,6 +177,11 @@ def classify(
             item = _artifact(kind, comment.get("updated_at") or comment.get("created_at", ""),
                              comment.get("html_url", ""), body, code["status"])
             item["has_unresolved_findings"] = code.get("has_unresolved_findings")
+            item["structured_cumulative_resolved"] = bool(
+                code["status"] == "completed"
+                and code["has_any_findings"]
+                and code.get("has_unresolved_findings") is False
+            )
             exact_artifacts.append(item)
             if kind == "clean_comment":
                 clean_artifacts.append(item)
@@ -204,6 +209,24 @@ def classify(
         exact_artifacts.append(item)
         if clean:
             clean_artifacts.append(item)
+
+    has_head_finding_review = any(item["kind"] == "findings_review" for item in exact_artifacts)
+    has_prior_head_finding_review = any(
+        _is_codex_login(_login(review.get("user")), configured)
+        and not _is_clean_review(review)
+        and (review.get("commit_id") or _reviewed_commit(review.get("body", "")))
+        and not _head_matches(head, review.get("commit_id") or _reviewed_commit(review.get("body", "")))
+        for review in data.get("reviews", [])
+    )
+    if not has_head_finding_review and has_prior_head_finding_review:
+        promoted_any = False
+        for item in exact_artifacts:
+            if item.get("structured_cumulative_resolved") and item["kind"] == "findings_comment":
+                item["kind"] = "clean_comment"
+                clean_artifacts.append(item)
+                promoted_any = True
+        if promoted_any:
+            structured_finding_heads.discard(head)
 
     exact_artifacts.sort(key=lambda item: item["timestamp"])
     clean_artifacts.sort(key=lambda item: item["timestamp"])
@@ -783,6 +806,36 @@ def self_test() -> None:
     assert result["state"] == "resolved_findings" and not result["clean"]
     result = classify(_fixture(head=head, comments=[structured_comment("completed", True, False), later_running]))
     assert result["state"] == "pending" and not result["should_request"]
+
+    # PR-cumulative structured summary on a new head: prior head had a finding
+    # review (now resolved), current head has zero finding reviews and zero
+    # unresolved threads, and completed summary reports has_any_findings=True,
+    # has_unresolved_findings=False -> clean pass on current head.
+    prior_finding_review = {
+        **finding_review,
+        "commit_id": "b" * 40,
+        "submitted_at": "2026-01-01T00:05:00Z",
+        "html_url": "https://example/r-prior",
+    }
+    result = classify(
+        _fixture(
+            head=head,
+            comments=[structured_comment("completed", True, False)],
+            reviews=[prior_finding_review],
+        )
+    )
+    assert result["state"] == "clean" and result["clean"] and not result["should_request"]
+    assert result["finding_head_count"] == 1
+    # Still findings if an unresolved thread remains.
+    result = classify(
+        _fixture(
+            head=head,
+            comments=[structured_comment("completed", True, False)],
+            reviews=[prior_finding_review],
+            threads=[unresolved],
+        )
+    )
+    assert result["state"] == "findings" and not result["clean"]
 
     # Malformed, stale, non-bot and security-only summaries cannot prove a pass.
     ignored = [

@@ -64,38 +64,61 @@ def _is_graphql_rate_limit_text(text):
     return "rate limit" in lower or "api rate limit exceeded" in lower
 
 
+GH_API_RETRY_BACKOFFS = (1.0, 2.0)
+
+
 def gh_json(args, deadline):
-    timeout = 30 if deadline is None else min(30, deadline - time.monotonic())
-    if timeout <= 0:
-        raise TimeoutError
-    try:
-        result = subprocess.run(
-            ["gh", "api", *args], capture_output=True, text=True, timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        if deadline is not None and time.monotonic() >= deadline:
-            raise TimeoutError from exc
-        raise WatchError("GitHub request timed out; inspect API connectivity") from exc
-    except OSError as exc:
-        raise WatchError("Cannot execute gh; check installation and authentication") from exc
-    if result.returncode:
-        if args and args[0] == "graphql" and _is_graphql_rate_limit_text(result.stderr or result.stdout):
-            raise GraphQLRateLimitError("GitHub GraphQL rate limit exceeded")
-        # Do not echo response bodies, tokens, or unbounded provider output.
-        raise WatchError("gh api failed; inspect authentication, permissions, rate limits, or service state")
-    try:
-        data = json.loads(result.stdout)
-    except ValueError as exc:
-        raise WatchError("GitHub returned invalid JSON") from exc
-    if isinstance(data, dict) and data.get("errors"):
-        if args and args[0] == "graphql" and any(
-            isinstance(err, dict) and _is_graphql_rate_limit_text(str(err.get("message", "")))
-            for err in data.get("errors", [])
-        ):
-            raise GraphQLRateLimitError("GitHub GraphQL rate limit exceeded")
-        raise WatchError("GitHub GraphQL returned errors; snapshot is incomplete")
-    return data
+    last_err = None
+    max_attempts = 1 + len(GH_API_RETRY_BACKOFFS)
+    for attempt in range(max_attempts):
+        timeout = 30 if deadline is None else min(30, deadline - time.monotonic())
+        if timeout <= 0:
+            raise TimeoutError
+        try:
+            result = subprocess.run(
+                ["gh", "api", *args], capture_output=True, text=True, timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise TimeoutError from exc
+            last_err = WatchError("GitHub request timed out; inspect API connectivity")
+            last_err.__cause__ = exc
+        except OSError as exc:
+            raise WatchError("Cannot execute gh; check installation and authentication") from exc
+        else:
+            if result.returncode:
+                if args and args[0] == "graphql" and _is_graphql_rate_limit_text(result.stderr or result.stdout):
+                    raise GraphQLRateLimitError("GitHub GraphQL rate limit exceeded")
+                # Do not echo response bodies, tokens, or unbounded provider output.
+                last_err = WatchError("gh api failed; inspect authentication, permissions, rate limits, or service state")
+            else:
+                try:
+                    data = json.loads(result.stdout)
+                except ValueError as exc:
+                    last_err = WatchError("GitHub returned invalid JSON")
+                    last_err.__cause__ = exc
+                else:
+                    if isinstance(data, dict) and data.get("errors"):
+                        if args and args[0] == "graphql" and any(
+                            isinstance(err, dict) and _is_graphql_rate_limit_text(str(err.get("message", "")))
+                            for err in data.get("errors", [])
+                        ):
+                            raise GraphQLRateLimitError("GitHub GraphQL rate limit exceeded")
+                        last_err = WatchError("GitHub GraphQL returned errors; snapshot is incomplete")
+                    else:
+                        return data
+
+        if attempt + 1 >= max_attempts:
+            raise last_err
+        backoff = GH_API_RETRY_BACKOFFS[attempt]
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            backoff = min(backoff, remaining)
+        time.sleep(backoff)
+    raise last_err
 
 
 def resolve_auto_pin(args, deadline):

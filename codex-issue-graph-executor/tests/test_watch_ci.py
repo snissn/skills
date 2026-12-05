@@ -653,6 +653,25 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(ev[0], "ci_and_codex_success")
             self.assertEqual(ev[1], 0)
 
+    def test_gh_json_retries_transient_failure_then_succeeds(self):
+        fail = w.subprocess.CompletedProcess(args=["gh"], returncode=1, stdout="", stderr="HTTP 502 Bad Gateway")
+        ok = w.subprocess.CompletedProcess(args=["gh"], returncode=0, stdout='{"ok": true}', stderr="")
+        with patch.object(w.subprocess, "run", side_effect=[fail, ok]) as m_run, \
+             patch.object(w.time, "sleep") as m_sleep:
+            data = w.gh_json(["repos/o/r/pulls/1"], deadline=None)
+        self.assertEqual(data, {"ok": True})
+        self.assertEqual(m_run.call_count, 2)
+        m_sleep.assert_called_once_with(1.0)
+
+    def test_gh_json_does_not_retry_graphql_rate_limit(self):
+        rl = w.subprocess.CompletedProcess(args=["gh"], returncode=1, stdout="", stderr="API rate limit exceeded")
+        with patch.object(w.subprocess, "run", side_effect=[rl]) as m_run, \
+             patch.object(w.time, "sleep") as m_sleep:
+            with self.assertRaises(w.GraphQLRateLimitError):
+                w.gh_json(["graphql", "-f", "query=..."], deadline=None)
+        self.assertEqual(m_run.call_count, 1)
+        m_sleep.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
