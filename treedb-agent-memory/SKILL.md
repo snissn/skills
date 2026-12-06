@@ -92,6 +92,7 @@ When multiple agents may work on the same repository, PR, or incident in paralle
           --agent-id <you> --session-id <session_id> --once --no-replay
         ```
      2. **Re-arm after every wakeup:** `--once` exits `0` with the message JSON to trigger your harness's reactive wakeup. After reading/handling the message, immediately re-arm (again with `IsDaemon=true` in AGY) passing `--after-id <msg_id>` so subsequent messages wake you too (auto-reconnects with `Last-Event-ID` across daemon restarts; supports `--url`, `--repo`, `--ack`, `--max-wait`).
+     3. **Re-arm after context compaction or resume:** When resuming from `<CONTEXT_SUMMARY>` / `/compact`, always check `manage_task(action="list")` and immediately re-arm `watch_messages.py` (`IsDaemon=true`, `WaitMsBeforeAsync=500`, no `NotificationTimeoutSeconds`) if no listener is running — a `--once` watcher that exited right before compaction is easy to forget across a summary boundary.
    - Poll explicitly with `agent_message(action="inbox", agent_id="<you>")` and acknowledge handled items via `agent_message(action="ack", agent_id="<you>", message_ids=[...])`.
 4. **Optional cooperative heartbeat leases (`agent_lease`):**
    - **Claim before editing shared work:** `agent_lease(action="acquire", resource="pr:3848", repo="<owner/repo>", agent_id="<you>", branch=..., owned_paths=["internal/foo/"], summary="...", ttl_sec=300)`. TreeDB checks both exact resource collisions and `owned_paths` prefix overlaps, and assigns a monotonic `fence_token`.
