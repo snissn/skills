@@ -1,6 +1,6 @@
 ---
 name: treedb-repo-mcp-search
-description: Proactively search, dynamically mount, and log agent turns against the multi-repo treedb-repo-mcp server (fleet default http://192.168.0.185:7337/mcp, dashboard http://192.168.0.185:7337/dashboard). ALWAYS activate when entering, researching, or answering questions about ANY GitHub repository instead of slow local grep or GitHub API pagination: check list_repos, automatically register_repo if missing (lexical+symbol search ready in seconds, GPU embeddings backfill asynchronously, unused unpinned repos auto-evict after 14d), search with repo/repos/ref and find_symbol, and report substantive turns via register_turn.
+description: "Proactively search, dynamically mount, and log agent turns against the multi-repo treedb-repo-mcp server (fleet default http://192.168.0.185:7337/mcp, dashboard http://192.168.0.185:7337/dashboard). ALWAYS activate when entering, researching, or answering questions about ANY GitHub repository instead of slow local grep or GitHub API pagination: check list_repos, automatically register_repo if missing (lexical+symbol search ready in seconds, GPU embeddings backfill asynchronously, unused unpinned repos auto-evict after 14d), search with repo/repos/ref and find_symbol, and report substantive turns via register_turn."
 ---
 
 # TreeDB Multi-Repo MCP Search & Proactive Repo Lifecycle
@@ -13,7 +13,8 @@ Use this skill **proactively** whenever you start working in or researching any 
 - **Owner Activity Dashboard**: `http://192.168.0.185:7337/dashboard`
 - **Health / Status**: `http://192.168.0.185:7337/health`, `http://192.168.0.185:7337/status`
 - **Embeddings**: `BAAI/bge-m3` (1024d, 8,192 tokens) running off-box on `192.168.0.171` (RTX 5060 Ti) so `host185` has zero GPU contention.
-- **Pre-pinned repos**: `snissn/physics`, `snissn/gomap`, `snissn/treedb-repo-mcp`, `snissn/treedb-site`.
+- **Pre-pinned repos**: `snissn/physics`, `snissn/gomap`, `snissn/treedb-repo-mcp`, `snissn/treedb-site`, `snissn/treedb-strategy`, `snissn/astra-work`.
+- **Authoritative TreeDB planning repo**: `snissn/treedb-strategy` (`AGENTS.md`, `05-live-execution-ledger.md`, `wedges/`) is the source of truth for TreeDB architecture, wedge priorities, active holds, and roadmaps. Query it (`ref="HEAD"`) before planning or launching TreeDB waves, and call `sync_now(target_repo="snissn/treedb-strategy", repo=true, github=true, maintain=true)` after pushing roadmap/ledger updates.
 - **Dynamic lifecycle**: Any accessible GitHub repo (`owner/repo`) can be added on demand via `register_repo` (`pinned: false`). Stage 1 lexical + AST symbol + phrase search is ready in ~5–30 seconds while Stage 2 GPU embeddings backfill in the background; unpinned auto-added repos **automatically evict after 14 days of inactivity** (`repo_idle_ttl = "14d"`).
 
 ## Proactive Workflow (Follow Automatically)
@@ -46,9 +47,9 @@ When a task involves a GitHub repository (`owner/repo`):
 - **Use `search_github`** with `exclude_bots: true` and reconstruct full threads with `get_github_thread` before citing.
 - **Use `memory_recall` / `memory_retain`** for durable code-linked decisions and gotchas (with automatic git code-drift warnings).
 
-### 3. Register substantive turns for the Owner Dashboard (`register_turn`)
+### 3. Register task/run checkpoints for the Owner Dashboard (`register_turn`)
 
-Once per substantive turn (at start of a new task, major milestone, blocker, or completion), call `register_turn` so the owner has a live view of fleet activity at `http://192.168.0.185:7337/dashboard`:
+Call `register_turn` **once** when starting an autonomous task/run (`status="working"`), optionally at major milestones, and **once** when the run finishes or hands control back to the user (`status="done"|"idle"|"blocked"|"failed"`) so the owner has a live view of fleet activity at `http://192.168.0.185:7337/dashboard`. **Do NOT call `register_turn` on every model wakeup, micro-step, or CI/timer poll** (stay `working` while waiting on CI, builds, tests, or subagents; harness hooks and normal MCP calls keep presence warm at zero extra tokens):
 
 ```json
 {
