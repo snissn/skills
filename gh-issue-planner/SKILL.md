@@ -28,6 +28,7 @@ Match the user's requested mode and do not advance beyond it automatically:
 4. **Issue Shape Preflight:**
    - **Standalone issue:** one repo, one coherent outcome, normally one PR, no independent dependency/evidence gates. Never force standalone work into tracker form.
    - **Tracker:** multiple independently mergeable PRs, cross-repo sequencing, existing-issue reorganization, or multiple authoritative completion gates.
+   - **Prefer Incremental Parallel Stacked PRs over Monoliths:** When a goal spans multiple distinct blockers or subsystems, decompose into multiple small, independently mergeable child issues that each deliver measurable progress rather than one large, hard-to-merge PR. When building on an **open predecessor PR**, design child issues with disjoint file/symbol ownership so they can be implemented, tested, and reviewed in parallel against `--base <predecessor_branch>` while the predecessor finishes — maximizing wall-time efficiency.
 
 ## Implementation-Ready Ticket Contract
 

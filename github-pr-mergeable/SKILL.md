@@ -42,7 +42,7 @@ Before any merge-related action, inspect repo-local policy from the **PR head** 
 - Repo-local rules override this skill; when policy and user instructions conflict, follow the stricter/no-merge interpretation unless explicitly authorized.
 - Record any review-round cap, proportionality rule, scientific acceptance path, or stop condition before requesting a reviewer.
 
-Operating modes: `readiness-only` (default) · `mergeable-with-human-approval` · `coordinator-merge`.
+Operating modes: `readiness-only` (default) · `mergeable-with-human-approval` · `coordinator-merge` · `warm-stacked` (drive CI + AI review to green against an open `--base <predecessor_branch>`, hold merge until predecessor lands, then retarget/rebase onto `main` and merge).
 
 ## Definition Of Mergeable
 

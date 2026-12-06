@@ -20,16 +20,14 @@ Review history applies across the PR lifetime, but is advisory by default. Befor
 - Absent an explicit hard cap, 6 total requests or 3 finding-bearing heads emit a `review_churn_warning` (advisory, not a stop). Explicit hard caps (`--max-total-requests`, `--max-finding-heads`) produce `review_churn_blocked` when exhausted and require explicit authorization for `--allow-after-churn`.
 - Provider latency, quota failure, or request-only exhaustion is reviewer unavailability, not architectural instability.
 
-## Stacked PR Workflow
+## Stacked PR Workflow (Parallel Async Warm-Stacked Readiness)
 
-Work bottom-up for merge conflicts and CI, while keeping wall time efficient:
+Maximize wall-time efficiency by driving small, incremental, parallel stacked PRs to review-ready state **while their predecessor PR is still open**, instead of waiting serially for the predecessor to merge:
 
-1. Identify the dependency chain (`main -> PR A -> PR B -> PR C`), branch names, and head SHAs.
-2. Classify each fix as stack-wide, local to one PR, or review/docs-only.
-3. Batch stack-wide fixes on the lowest applicable PR, run focused local validation, and push once.
-4. Propagate fixes upward in a bounded active window (current base PR + next 1–2 dependents), not after every tiny commit.
-5. Cancel stale non-head CI runs after propagation.
-6. Request/re-request AI reviews only after each PR has its mature, coherent latest head.
-7. Watch CI/reviews asynchronously via `scripts/watch_ci.py` while making non-conflicting progress on the next bounded batch.
+1. **Prefer small, parallel progress PRs over monoliths:** split independent blocker groups into separate PRs with disjoint file/symbol surfaces rather than one huge PR that is hard to review or merge.
+2. **Base directly on the open predecessor branch (`--base <predecessor_branch>`):** this keeps each stacked PR's GitHub diff clean, surgical, and immediately reviewable without carrying the predecessor's commits.
+3. **Warm-stack in parallel (async CI + AI review before predecessor merges):** while the predecessor PR is still open, drive every independent stacked PR concurrently through local pre-push gates, hosted CI (`watch_ci.py` in parallel background tasks), and AI review (`CodeRabbit` + `@codex review`). Hold merge (`warm-stacked` / `stacked-ready`) until the predecessor PR merges into `main`.
+4. **Propagate stack-wide fixes bottom-up:** classify each fix as stack-wide, local to one PR, or review/docs-only; batch stack-wide fixes on the lowest applicable PR and propagate upward in a bounded window rather than after every tiny commit. Cancel stale non-head CI runs after propagation.
+5. **Fast-path land once the predecessor merges:** as soon as the predecessor merges to `main`, retarget each stacked PR (`gh pr edit <PR> --base main`), rebase/sync onto `origin/main` in one clean push, re-verify exact-head CI (`ci_merge_gate.py --check`) and AI review (`codex_review_gate.py --check`), and merge immediately in topological order.
 
 Merge only when operating mode is `coordinator-merge`, repo policy permits it, and the user authorized it.
