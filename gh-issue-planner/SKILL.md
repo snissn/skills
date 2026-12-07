@@ -28,7 +28,13 @@ Match the user's requested mode and do not advance beyond it automatically:
 4. **Issue Shape Preflight:**
    - **Standalone issue:** one repo, one coherent outcome, normally one PR, no independent dependency/evidence gates. Never force standalone work into tracker form.
    - **Tracker:** multiple independently mergeable PRs, cross-repo sequencing, existing-issue reorganization, or multiple authoritative completion gates.
-   - **Prefer Incremental Parallel Stacked PRs over Monoliths:** When a goal spans multiple distinct blockers or subsystems, decompose into multiple small, independently mergeable child issues that each deliver measurable progress rather than one large, hard-to-merge PR. When building on an **open predecessor PR**, design child issues with disjoint file/symbol ownership so they can be implemented, tested, and reviewed in parallel against `--base <predecessor_branch>` while the predecessor finishes — maximizing wall-time efficiency.
+   - **Automatic Fine-Grained Decomposition (Tight Single-Feature Tickets over Monoliths):** When a user request spans multiple distinct blockers, features, or subsystems, **automatically split it into many narrow, single-feature child issues** rather than bundling multiple features into a few large PRs.
+     - **PR size & convergence target:** Aim for **1 coherent feature/subsystem per ticket** (roughly 1–3 primary source files, `< 1,000` non-test LOC, and a bounded edge-case surface). Bundling multiple large subsystems into one PR (e.g., CTAS + array literals, or table functions + 10 complex SQL functions) expands AI-review edge-case surface combinatorially and causes 30–45+ Codex/CodeRabbit rounds; tight single-feature PRs cut review convergence rounds by ~4–5× and land measurable progress incrementally.
+     - **DAG-ready child metadata (for `agy-issue-graph-executor` & Swarm):** Every child ticket in a tracker graph MUST explicitly declare:
+       1. `Owned Paths / Symbols` (disjoint file/symbol surface so parallel workers do not collide on merge/rebase; extract shared parser/AST/helper seams into a tiny predecessor or dedicated `contract_owner` ticket when needed),
+       2. `Depends On` (explicit DAG edges: `none` for parallel wave leaves, or `#<issue>` / open predecessor PR branch for warm-stacked successors),
+       3. `Non-Goals & Split Boundary` (what stays out of this PR to keep review surface small).
+     - **Warm-stacked parallelism:** When building on an **open predecessor PR**, design child issues with disjoint file/symbol ownership so they can be implemented, tested, and reviewed in parallel against `--base <predecessor_branch>` while the predecessor finishes — maximizing wall-time efficiency.
 
 ## Implementation-Ready Ticket Contract
 
