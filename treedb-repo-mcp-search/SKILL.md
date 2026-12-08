@@ -12,7 +12,7 @@ Use this skill **proactively** whenever you start working in or researching any 
 - **Multi-Repo Streamable HTTP MCP**: `http://192.168.0.185:7337/mcp` (`default_repo = "snissn/physics"`)
 - **Owner Activity Dashboard**: `http://192.168.0.185:7337/dashboard`
 - **Health / Status**: `http://192.168.0.185:7337/health`, `http://192.168.0.185:7337/status`
-- **Embeddings**: `BAAI/bge-m3` (1024d, 8,192 tokens) running off-box on `192.168.0.171` (RTX 5060 Ti) so `host185` has zero GPU contention.
+- **Embeddings**: `BAAI/bge-m3` (1024d, 8,192 tokens) with priority-ordered automatic failover: `#1 host171` (`192.168.0.171:8089`, RTX 5060 Ti 16 GB) → `#2 host185` (`127.0.0.1:8090`, RTX 3060 Ti 8 GB, 30s cooldown + automatic promotion back to `#1`). Both run as `systemd --user` boot services (`Linger=yes`).
 - **Pre-pinned repos**: `snissn/physics`, `snissn/gomap`, `snissn/treedb-repo-mcp`, `snissn/treedb-site`, `snissn/treedb-strategy`, `snissn/astra-work`.
 - **Authoritative TreeDB planning repo**: `snissn/treedb-strategy` (`AGENTS.md`, `05-live-execution-ledger.md`, `wedges/`) is the source of truth for TreeDB architecture, wedge priorities, active holds, and roadmaps. Query it (`ref="HEAD"`) before planning or launching TreeDB waves, and call `sync_now(target_repo="snissn/treedb-strategy", repo=true, github=true, maintain=true)` after pushing roadmap/ledger updates.
 - **Dynamic lifecycle**: Any accessible GitHub repo (`owner/repo`) can be added on demand via `register_repo` (`pinned: false`). Stage 1 lexical + AST symbol + phrase search is ready in ~5–30 seconds while Stage 2 GPU embeddings backfill in the background; unpinned auto-added repos **automatically evict after 14 days of inactivity** (`repo_idle_ttl = "14d"`).
@@ -36,8 +36,20 @@ When a task involves a GitHub repository (`owner/repo`):
    - Never set `pinned: true` unless the user explicitly asks to keep the repo permanently; leaving `pinned: false` lets the 14-day idle reaper clean it up automatically once no longer needed.
    - Start querying immediately once `lexical_ready: true` (default mode and `mode: "hybrid"` automatically fall back to lexical search with a diagnostic note until background GPU backfill completes on `192.168.0.171`, then upgrade seamlessly to `hybrid`/`vector`).
 
-### 2. Query with `repo` (or `repos`), `find_symbol`, `passage`, and `ref`
+### 2. Query with `batch_query`, `repo` (or `repos`), `find_symbol`, `passage`, and `ref`
 
+- **Batch multiple lookups into ONE call (saves ~65% tokens & 2–3× wall time):**
+  - **Heterogeneous batch (`batch_query`):** Whenever you need to run 2–16 read-only lookups together (e.g., `phrase_search` + `find_symbol` + `search_code` + `get_file_context`), combine them into ONE `batch_query` call with shared `repo`/`repos`/`ref` defaults. The server runs all sub-queries in parallel from a common start and returns per-subquery `elapsed_ms`:
+    ```json
+    {
+      "repo": "snissn/gomap",
+      "queries": [
+        {"id": "phrases", "tool": "phrase_search", "arguments": {"phrases": ["AutoCompression", "DetectCompression", "autotune"]}},
+        {"id": "sym", "tool": "find_symbol", "arguments": {"name": "CompressionAuto", "defs_only": true}}
+      ]
+    }
+    ```
+  - **Homogeneous batches:** Use `phrase_search(phrases=[...])` (up to 6 phrases in parallel), `find_symbol(names=[...])` (up to 10 symbols in parallel), `search_code(queries=[...])` / `search(queries=[...])` (up to 6 queries in parallel with single-RPC `EmbedQueryBatch`), and `code_graph(symbols=[...])` instead of firing N separate tool calls.
 - **Always pass `repo: "owner/repo"`** (or `repos: ["owner/a", "owner/b"]` for cross-repo fan-out).
 - **Use `find_symbol` first for code navigation**: AST-extracted definitions/declarations across Go, C, C++, Rust, Python, TypeScript, JavaScript, and Java (`defs_only: true` ranks real definitions above prototypes/tests; pass `include_body: true` to fetch the definition source in a single round-trip).
 - **When NOT to use remote MCP**: Do not query a remote/shared server (like `host185`) for **uncommitted local working-tree edits, untracked files, or unpushed local commits**, or for reading exact lines of a single local file you already have open to edit — read the local file directly (remote mirrors only index pushed git commits; a local stdio `treedb-repo-mcp` daemon with `fsnotify` indexes live dirty-tree edits).
