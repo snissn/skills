@@ -151,6 +151,15 @@ def stream_once(
             if line == "":
                 if event_name == "connected":
                     connected = True
+                    if not last_event_id and data_lines:
+                        try:
+                            conn_obj = json.loads("\n".join(data_lines))
+                            if isinstance(conn_obj, dict):
+                                cursor = str(conn_obj.get("cursor") or "").strip()
+                                if cursor:
+                                    last_event_id = cursor
+                        except ValueError:
+                            pass
                 elif event_name == "message" and data_lines:
                     payload_text = "\n".join(data_lines)
                     try:
@@ -180,7 +189,6 @@ def stream_once(
 
 
 def watch(args: argparse.Namespace) -> int:
-    url = build_stream_url(args.url, args.agent_id, args.session_id, args.repo, args.no_replay)
     deadline = (time.monotonic() + args.max_wait) if args.max_wait > 0 else None
     # 2s skew allowance so messages created right as watch_messages.py starts are caught.
     started_at = int(time.time()) - 2
@@ -214,9 +222,9 @@ def watch(args: argparse.Namespace) -> int:
     while True:
         if deadline is not None and time.monotonic() >= deadline:
             return 124
-        if attempt > 0:
-            # On any reconnect/retry (connect error, socket timeout, or daemon restart),
-            # check unread inbox for post-start messages so --no-replay never drops them.
+        if attempt > 0 and not last_event_id:
+            # Fallback catch-up only when we never received a server cursor or
+            # message ID (e.g. initial connect failed before event: connected).
             for m in fetch_unread_catchup(
                 args.url,
                 args.agent_id,
@@ -228,9 +236,14 @@ def watch(args: argparse.Namespace) -> int:
             ):
                 if handle_msg(m):
                     return 0
+        # Once we have a monotonic server cursor / Last-Event-ID, omit
+        # deliver_unread=false so the server atomically replays any messages
+        # strictly after last_event_id on reconnect (zero extra HTTP call, zero clock skew).
+        stream_no_replay = args.no_replay and not last_event_id
+        stream_url = build_stream_url(args.url, args.agent_id, args.session_id, args.repo, stream_no_replay)
         attempt += 1
         try:
-            last_event_id, connected = stream_once(url, last_event_id, deadline, handle_msg)
+            last_event_id, connected = stream_once(stream_url, last_event_id, deadline, handle_msg)
             if received_any and args.once:
                 return 0
             if connected or received_any:
