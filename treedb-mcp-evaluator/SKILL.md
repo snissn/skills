@@ -1,11 +1,11 @@
 ---
 name: treedb-mcp-evaluator
-description: Continuously evaluate treedb-repo-mcp tooling (retrieval quality, AST symbol precision, latency, dynamic repo lifecycle, GPU backfill reliability, telemetry, and owner dashboard UX) during real agent usage, then implement, test, deploy, and re-verify targeted bug fixes and product improvements in snissn/treedb-repo-mcp. Use whenever auditing MCP search quality, diagnosing slow/zero-hit/failing MCP calls, or running a dogfooding improvement pass on treedb-repo-mcp.
+description: Continuously evaluate treedb-repo-mcp tooling (retrieval quality, AST symbol precision, latency, dynamic repo lifecycle, GPU backfill reliability, telemetry, and owner dashboard UX) during real agent usage, then implement, test, deploy, and re-verify targeted bug fixes and product improvements in tree-db/treedb-repo-mcp. Use whenever auditing MCP search quality, diagnosing slow/zero-hit/failing MCP calls, or running a dogfooding improvement pass on treedb-repo-mcp.
 ---
 
 # TreeDB MCP Evaluator & Continuous Improvement
 
-Use this skill to evaluate `treedb-repo-mcp` against real live workloads, turn observed friction into prioritized fixes or product improvements in `snissn/treedb-repo-mcp`, verify with race and performance gates, deploy, and measure the before/after delta.
+Use this skill to evaluate `treedb-repo-mcp` against real live workloads, turn observed friction into prioritized fixes or product improvements in `tree-db/treedb-repo-mcp`, verify with race and performance gates, deploy, and measure the before/after delta.
 
 ## When To Use
 
@@ -55,7 +55,7 @@ Pick the top 1–3 highest-leverage, tightly scoped improvements per pass rather
 
 ### 3. Implement focused fixes with regression tests
 
-In `snissn/treedb-repo-mcp`:
+In `tree-db/treedb-repo-mcp`:
 - Keep `go.mod` clean (zero `replace` directives).
 - Add a targeted unit or integration regression test for every bug fix and telemetry/API addition.
 - Keep `SKILL.md` / `scripts/mcp_call.py` / `references/tool-reference.md` in sync whenever tool schemas or endpoints improve.
@@ -78,7 +78,7 @@ go test -race ./...
 
 ### 6. Record the pass in live telemetry & durable memory
 
-- Log the evaluation + improvement summary via `register_turn` (`status: "done"`, `repo: "snissn/treedb-repo-mcp"`, concise before/after delta, no secrets).
+- Log the evaluation + improvement summary via `register_turn` (`status: "done"`, `repo: "tree-db/treedb-repo-mcp"`, concise before/after delta, no secrets).
 - Optionally persist durable architectural gotchas via `memory_retain` so future agents don't re-hit the same issue.
 
 ## Failure Handling

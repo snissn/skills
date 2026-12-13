@@ -13,8 +13,8 @@ Use this skill **proactively** whenever you start working in or researching any 
 - **Owner Activity Dashboard**: `http://192.168.0.185:7337/dashboard`
 - **Health / Status**: `http://192.168.0.185:7337/health`, `http://192.168.0.185:7337/status`
 - **Embeddings**: `BAAI/bge-m3` (1024d, 8,192 tokens) with priority-ordered automatic failover: `#1 host171` (`192.168.0.171:8089`, RTX 5060 Ti 16 GB) → `#2 host185` (`127.0.0.1:8090`, RTX 3060 Ti 8 GB, 30s cooldown + automatic promotion back to `#1`). Both run as `systemd --user` boot services (`Linger=yes`).
-- **Pre-pinned repos**: `snissn/physics`, `snissn/gomap`, `snissn/treedb-repo-mcp`, `snissn/treedb-site`, `snissn/treedb-strategy`, `snissn/astra-work`.
-- **Authoritative TreeDB planning repo**: `snissn/treedb-strategy` (`AGENTS.md`, `05-live-execution-ledger.md`, `wedges/`) is the source of truth for TreeDB architecture, wedge priorities, active holds, and roadmaps. Query it (`ref="HEAD"`) before planning or launching TreeDB waves, and call `sync_now(target_repo="snissn/treedb-strategy", repo=true, github=true, maintain=true)` after pushing roadmap/ledger updates.
+- **Pre-pinned repos**: `tree-db/treedb`, `tree-db/treedb-bench`, `tree-db/treedb-repo-mcp`, `tree-db/treedb-site`, `tree-db/treedb-strategy`, `snissn/gomap` (transition archive), `snissn/physics`, `snissn/astra-work`.
+- **Authoritative TreeDB planning repo**: `tree-db/treedb-strategy` (`AGENTS.md`, `05-live-execution-ledger.md`, `wedges/`) is the source of truth for TreeDB architecture, wedge priorities, active holds, and roadmaps. Query it (`ref="HEAD"`) before planning or launching TreeDB waves, and call `sync_now(target_repo="tree-db/treedb-strategy", repo=true, github=true, maintain=true)` after pushing roadmap/ledger updates.
 - **Dynamic lifecycle**: Any accessible GitHub repo (`owner/repo`) can be added on demand via `register_repo` (`pinned: false`). Stage 1 lexical + AST symbol + phrase search is ready in ~5–30 seconds while Stage 2 GPU embeddings backfill in the background; unpinned auto-added repos **automatically evict after 14 days of inactivity** (`repo_idle_ttl = "14d"`).
 
 ## Proactive Workflow (Follow Automatically)
@@ -150,4 +150,4 @@ MCP="$HOME/.codex/skills/treedb-repo-mcp-search/scripts/mcp_call.py"
 
 ## Spotted Friction or a Tooling Bug?
 
-If a search returns unexpected zero-hits, high latency, sync errors, or missing ergonomics, switch to `treedb-mcp-evaluator` (`~/.codex/skills/treedb-mcp-evaluator/SKILL.md`) to run `eval_probe.py`, fix the root cause in `snissn/treedb-repo-mcp`, and verify the improvement live.
+If a search returns unexpected zero-hits, high latency, sync errors, or missing ergonomics, switch to `treedb-mcp-evaluator` (`~/.codex/skills/treedb-mcp-evaluator/SKILL.md`) to run `eval_probe.py`, fix the root cause in `tree-db/treedb-repo-mcp`, and verify the improvement live.

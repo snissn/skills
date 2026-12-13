@@ -11,7 +11,7 @@ Use this skill to install, configure, operate, upgrade, and maintain `treedb-rep
 
 Use this skill when:
 
-- cloning, building, or upgrading `snissn/treedb-repo-mcp`;
+- cloning, building, or upgrading `tree-db/treedb-repo-mcp`;
 - indexing a new repository (with or without GitHub issues/PRs/comments, and with or without embeddings);
 - running the realtime sync daemon (`fsnotify` + default-on safe remote git fast-forward poller + GitHub poller + Unix socket / Streamable HTTP) and connecting MCP clients;
 - upgrading the binary or TreeDB format with an atomic zero-data-loss DB regeneration;
@@ -33,7 +33,7 @@ Do not use this skill for:
 ### 1. Build from source (Go 1.26+)
 
 ```sh
-git clone https://github.com/snissn/treedb-repo-mcp.git
+git clone https://github.com/tree-db/treedb-repo-mcp.git
 cd treedb-repo-mcp
 ! grep -q '^replace' go.mod
 go vet ./...
