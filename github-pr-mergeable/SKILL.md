@@ -12,8 +12,9 @@ Drive eligible GitHub PRs to objective mergeable readiness. Merge **only** when 
 ```sh
 SKILLS="${SKILLS_ROOT:-${CODEX_HOME:-${HOME}/.codex}/skills}"
 
-# 1. Watch CI quietly & fail-fast (wakes on first failed job; REST fallback on GraphQL rate limit):
+# 1. Watch CI quietly & fail-fast (wakes on first failed job OR early TreeDB Automated Code Review findings; REST fallback on GraphQL rate limit):
 #    Pass --ignore-base-advance on busy repos so unrelated main merges don't abort with exit 3.
+#    Exits early (code 4, event "treedb_review_findings") as soon as TreeDB Automated Code Review posts actionable findings for the pinned head (pass --ignore-treedb-review to opt out after dispositioning on an unchanged head).
 #    Add --watch-codex to wait for BOTH CI + @codex review in one background watcher.
 #    With --run-id, add --wait-for-run-completion so gh run rerun --failed works immediately on exit 1.
 python3 "$SKILLS/github-pr-mergeable/scripts/watch_ci.py" \

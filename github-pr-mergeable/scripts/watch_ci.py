@@ -23,6 +23,17 @@ query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       state url headRefOid baseRefOid baseRefName isDraft mergeable reviewDecision
+      reviews(last: 20) {
+        nodes {
+          databaseId url submittedAt createdAt body
+          commit { oid }
+        }
+      }
+      comments(last: 20) {
+        nodes {
+          databaseId url updatedAt createdAt body
+        }
+      }
       commits(last: 1) { nodes { commit { oid statusCheckRollup {
         contexts(first: 100, after: $cursor) {
           pageInfo { hasNextPage endCursor }
@@ -41,6 +52,10 @@ query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   }
 }
 """
+
+TREEDB_REVIEW_MARKER_RE = re.compile(
+    r"<!--\s*treedb-code-review:v1\s+(\{.*?\})\s*-->", re.DOTALL
+)
 
 BASE_QUERY = """
 query($owner: String!, $name: String!, $ref: String!) {
@@ -216,7 +231,40 @@ def read_pr_rest(args, deadline):
                 "isRequired": True,
             })
 
-    return {"pr": pr, "checks": checks}
+    review_artifacts = []
+    if not getattr(args, "ignore_treedb_review", False):
+        review_pages = gh_json([f"repos/{args.repo}/pulls/{args.pr}/reviews?per_page=100", "--paginate", "--slurp"], deadline)
+        if isinstance(review_pages, list):
+            for page in review_pages:
+                items = page if isinstance(page, list) else [page]
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    review_artifacts.append({
+                        "source": "review",
+                        "id": item.get("id"),
+                        "url": item.get("html_url") or "",
+                        "timestamp": item.get("submitted_at") or item.get("created_at") or "",
+                        "body": item.get("body") or "",
+                        "commit_id": (item.get("commit_id") or "").lower(),
+                    })
+        comment_pages = gh_json([f"repos/{args.repo}/issues/{args.pr}/comments?per_page=100", "--paginate", "--slurp"], deadline)
+        if isinstance(comment_pages, list):
+            for page in comment_pages:
+                items = page if isinstance(page, list) else [page]
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    review_artifacts.append({
+                        "source": "comment",
+                        "id": item.get("id"),
+                        "url": item.get("html_url") or "",
+                        "timestamp": item.get("updated_at") or item.get("created_at") or "",
+                        "body": item.get("body") or "",
+                        "commit_id": "",
+                    })
+
+    return {"pr": pr, "checks": checks, "treedb_review_artifacts": review_artifacts}
 
 
 def read_pr(args, deadline):
@@ -275,7 +323,30 @@ def _read_pr_graphql(args, deadline):
         pr["baseBranchOid"] = base_oid
     except (KeyError, TypeError) as exc:
         raise WatchError("Live base branch target unavailable; cannot verify base identity") from exc
-    return {"pr": pr, "checks": checks}
+    review_artifacts = []
+    for item in (pr.get("reviews") or {}).get("nodes") or []:
+        if not isinstance(item, dict):
+            continue
+        review_artifacts.append({
+            "source": "review",
+            "id": item.get("databaseId"),
+            "url": item.get("url") or "",
+            "timestamp": item.get("submittedAt") or item.get("createdAt") or "",
+            "body": item.get("body") or "",
+            "commit_id": ((item.get("commit") or {}).get("oid") or "").lower(),
+        })
+    for item in (pr.get("comments") or {}).get("nodes") or []:
+        if not isinstance(item, dict):
+            continue
+        review_artifacts.append({
+            "source": "comment",
+            "id": item.get("databaseId"),
+            "url": item.get("url") or "",
+            "timestamp": item.get("updatedAt") or item.get("createdAt") or "",
+            "body": item.get("body") or "",
+            "commit_id": "",
+        })
+    return {"pr": pr, "checks": checks, "treedb_review_artifacts": review_artifacts}
 
 
 def read_snapshot(args, deadline):
@@ -327,6 +398,73 @@ def acknowledged_advisories(args, snapshot, baseline=None):
     return accepted
 
 
+def parse_treedb_review_markers(body):
+    """Parse structured <!-- treedb-code-review:v1 {...} --> markers from a review/comment body."""
+    if not body or "treedb-code-review:v1" not in body:
+        return []
+    parsed = []
+    for raw in TREEDB_REVIEW_MARKER_RE.findall(body):
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        commit_sha = payload.get("commit_sha")
+        status = payload.get("status")
+        findings = payload.get("findings")
+        if (
+            not isinstance(commit_sha, str)
+            or not re.fullmatch(r"[0-9a-fA-F]{40}", commit_sha.strip())
+            or not isinstance(status, str)
+            or not status.strip()
+            or not isinstance(findings, int)
+            or isinstance(findings, bool)
+            or findings < 0
+        ):
+            continue
+        parsed.append({
+            "commit_sha": commit_sha.strip().lower(),
+            "status": status.strip().lower(),
+            "findings": findings,
+            "runner": str(payload.get("runner") or "").strip(),
+            "model": str(payload.get("model") or "").strip(),
+        })
+    return parsed
+
+
+def latest_treedb_review_for_head(snapshot, head_sha):
+    """Return the latest TreeDB Automated Code Review marker matching head_sha, or None."""
+    if not head_sha:
+        return None
+    want = head_sha.lower()
+    matches = []
+    for idx, artifact in enumerate(snapshot.get("treedb_review_artifacts") or []):
+        if not isinstance(artifact, dict):
+            continue
+        markers = parse_treedb_review_markers(artifact.get("body") or "")
+        for m_idx, marker in enumerate(markers):
+            if marker["commit_sha"] != want:
+                continue
+            matches.append((
+                str(artifact.get("timestamp") or ""),
+                int(artifact.get("id") or 0),
+                idx,
+                m_idx,
+                {
+                    **marker,
+                    "source": artifact.get("source") or "",
+                    "id": artifact.get("id"),
+                    "url": artifact.get("url") or "",
+                    "timestamp": artifact.get("timestamp") or "",
+                },
+            ))
+    if not matches:
+        return None
+    matches.sort(key=lambda item: (item[0], item[1], item[2], item[3]))
+    return matches[-1][4]
+
+
 def evaluate(args, snapshot, baseline=None):
     """Return (event, exit code, details), or None while still pending."""
     pr = snapshot.get("pr")
@@ -351,6 +489,21 @@ def evaluate(args, snapshot, baseline=None):
                                         "review_decision": pr["reviewDecision"]}
         if baseline and pr["reviewDecision"] != baseline["pr"]["reviewDecision"]:
             return "review_changed", 4, {"review_decision": pr["reviewDecision"]}
+        if not getattr(args, "ignore_treedb_review", False):
+            treedb_review = latest_treedb_review_for_head(snapshot, args.head)
+            if treedb_review and treedb_review["status"] == "completed" and treedb_review["findings"] > 0:
+                return "treedb_review_findings", 4, {
+                    "findings": treedb_review["findings"],
+                    "commit_sha": treedb_review["commit_sha"],
+                    "status": treedb_review["status"],
+                    "runner": treedb_review["runner"],
+                    "model": treedb_review["model"],
+                    "source": treedb_review["source"],
+                    "review_id": treedb_review["id"],
+                    "url": treedb_review["url"],
+                    "submitted_at": treedb_review["timestamp"],
+                    "reason": "TreeDB automated code review posted actionable findings for the pinned head",
+                }
 
     ready = bool(args.run_id or snapshot.get("checks"))
     old_runs = {run["id"]: run for run in (baseline or {}).get("runs", [])}
@@ -618,6 +771,8 @@ def parse_args(argv=None):
                         help="With --run-id, wait for an in-progress run with failed jobs to complete before exiting 1 so gh run rerun --failed works immediately")
     parser.add_argument("--watch-codex", action="store_true",
                         help="With --pr, also wait for codex_review_gate.py after CI checks go green (exits 0 on clean, 4 on findings/unavailable)")
+    parser.add_argument("--ignore-treedb-review", action="store_true",
+                        help="With --pr, do not exit early (code 4) when TreeDB Automated Code Review posts actionable findings on the pinned head")
     parser.add_argument("--run-id", type=int, action="append", default=[])
     parser.add_argument("--run-attempt", action="append", default=[], metavar="RUN_ID:ATTEMPT",
                         help="Pin an already recorded attempt, especially when resuming")
@@ -645,6 +800,8 @@ def parse_args(argv=None):
         parser.error("--require-check requires --pr")
     if args.acknowledge_advisory_check_id and not args.pr:
         parser.error("--acknowledge-advisory-check-id requires --pr")
+    if args.ignore_treedb_review and not args.pr:
+        parser.error("--ignore-treedb-review requires --pr")
     if any(check_id <= 0 for check_id in args.acknowledge_advisory_check_id):
         parser.error("acknowledged advisory check IDs must be positive")
     for sha in [s for s in (args.head, args.base) if s]:
