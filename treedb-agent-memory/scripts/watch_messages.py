@@ -188,7 +188,30 @@ def stream_once(
                 data_lines.append(line[5:].lstrip(" "))
 
 
+def persist_local_agent_id(agent_id: str, session_id: str) -> None:
+    """Best-effort local mapping for statusline.sh (0 ms, offline-safe)."""
+    if not agent_id or not session_id:
+        return
+    if "/" in session_id or "\\" in session_id or session_id in (".", ".."):
+        return
+    brain_dir = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli", "brain", session_id)
+    if not os.path.isdir(brain_dir):
+        return
+    target = os.path.join(brain_dir, ".agent_id")
+    tmp = f"{target}.tmp.{os.getpid()}"
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(agent_id + "\n")
+        os.replace(tmp, target)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
 def watch(args: argparse.Namespace) -> int:
+    persist_local_agent_id(args.agent_id, args.session_id)
     deadline = (time.monotonic() + args.max_wait) if args.max_wait > 0 else None
     # 2s skew allowance so messages created right as watch_messages.py starts are caught.
     started_at = int(time.time()) - 2
