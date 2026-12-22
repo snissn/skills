@@ -168,7 +168,8 @@ Never overwrite a live `--data-dir` in place or delete `<data-dir>/gh-cache/item
    <bin>/treedb-repo-mcp.new query --repo <repo> --data-dir <db>.new --target phrase --collection repo --top-k 5 --explain "<known phrase>"
    ```
    Confirm `0` micro/delta/stale postings and `TextBlockMaxFallbacks: 0`.
-6. **Gracefully stop ONLY the target daemon and swap**:
+6. **Broadcast notice & gracefully stop ONLY the target daemon and swap**:
+   - **Shared-daemon restart policy (mandatory for fleet servers like `host185`):** Before stopping or restarting a shared daemon, send a broadcast `agent_message(action="send", to_agent_id="*", priority="high", subject="Restarting <host> treedb-repo-mcp (~<N>s downtime)", body="Deploying <repo SHA> + treedb.dev <SHA>; expected downtime ~<N>s. Pause/retry MCP calls briefly; backup binary preserved for rollback.")` so active agents and watchers expect the brief reconnect. Once `/health` returns `200 OK` (Step 7), send a brief follow-up broadcast with the new PID, exact SHAs, and rollback status. Keep fleet servers like `host185` deployed often after meaningful merges instead of holding fixes back for large bundled waves.
    - Match the process by BOTH exact binary name (`treedb-repo-mcp`) AND the exact target `--data-dir <db>` argument (see [references/deployment-and-maintenance.md](references/deployment-and-maintenance.md)). Never use bare `pgrep -f` (which can match your own SSH shell command) or bare `pgrep -x treedb-repo-mcp` (which would stop daemons serving other repositories on the same host).
    - Send `SIGTERM` to that target PID and wait for clean exit before touching files.
    - `mv <bin>/treedb-repo-mcp <bin>/treedb-repo-mcp.bak && mv <bin>/treedb-repo-mcp.new <bin>/treedb-repo-mcp`
