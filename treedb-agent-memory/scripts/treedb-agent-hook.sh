@@ -29,21 +29,21 @@
 
 EVENT_HINT="${TREEDB_HOOK_EVENT:-}"
 
-# Always satisfy hook stdout contract immediately (before any work).
-case "$EVENT_HINT" in
-  Stop)
-    printf '{"decision":""}\n'
-    ;;
-  *)
-    printf '{}\n'
-    ;;
-esac
-
 # Capture stdin to a short-lived temp file so large PostToolUse payloads never
 # hit shell ARG_MAX limits and the background worker can read after parent exits.
 TMP_PAYLOAD=$(mktemp "${TMPDIR:-/tmp}/treedb-hook-payload.XXXXXX" 2>/dev/null || true)
 if [ -n "$TMP_PAYLOAD" ]; then
   cat >"$TMP_PAYLOAD" 2>/dev/null || true
+fi
+
+# Optional local Codex notifier. Never pass prompt content to a queue.
+BRIDGE="$HOME/.codex/treedb-bridge/hook.py"
+if [ "${TREEDB_HOOK_CLIENT:-}" = codex ] && [ -f "$BRIDGE" ] && [ -n "$TMP_PAYLOAD" ]; then
+  /opt/homebrew/bin/python3 "$BRIDGE" "$EVENT_HINT" "$TMP_PAYLOAD" 2>/dev/null || printf '{}\n'
+elif [ "$EVENT_HINT" = Stop ]; then
+  printf '{"decision":""}\n'
+else
+  printf '{}\n'
 fi
 
 URL="${TREEDB_MCP_URL:-http://192.168.0.185:7337}"
