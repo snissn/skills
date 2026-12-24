@@ -7,7 +7,8 @@
 #   - Claude Code (settings.json hooks: SessionStart, UserPromptSubmit, PostToolUse, Stop)
 #
 # Design guarantees:
-#   - 0 LLM tokens, 0 agent behavior change (always returns {} or {"decision":""}).
+#   - 0 LLM tokens, 0 agent behavior change (always returns {}, or {"decision":""}
+#     for Stop on clients other than Claude Code).
 #   - Non-blocking (<15ms): immediately prints hook JSON and detaches HTTP POST in
 #     the background with closed stdio + tight curl timeouts (0.4s connect / 0.8s max).
 #   - Local throttling (default 45s) for repeated working/PostToolUse events so
@@ -16,6 +17,8 @@
 #   - Autonomous-run semantics: on Antigravity Stop, checks `fullyIdle`:
 #       * fullyIdle=false (background tasks / scheduled CI timer still running) -> stays "working"
 #       * fullyIdle=true  (truly finished / waiting for user)                  -> transitions to "idle" (or "failed")
+#     On Claude Code Stop, `background_tasks` and `session_crons` keep the session
+#     "working" in the same way, except the TreeDB plugin's own message monitor.
 #   - Secret-safe: never transmits raw user prompts or tool arguments; only sends
 #     structural metadata (agent_id, session_id, host, client, repo, branch, status, last_tool).
 #
@@ -29,21 +32,24 @@
 
 EVENT_HINT="${TREEDB_HOOK_EVENT:-}"
 
+# Always satisfy hook stdout contract immediately (before any work).
+# Claude Code only accepts "block" as a decision, so it always gets an empty object.
+IS_CLAUDE=0
+case "${TREEDB_HOOK_CLIENT:-}" in
+  claude*) IS_CLAUDE=1 ;;
+  "") [ -z "${CLAUDE_CODE_SESSION_ID:-}" ] || IS_CLAUDE=1 ;;
+esac
+if [ "$EVENT_HINT" = Stop ] && [ "$IS_CLAUDE" = 0 ]; then
+  printf '{"decision":""}\n'
+else
+  printf '{}\n'
+fi
+
 # Capture stdin to a short-lived temp file so large PostToolUse payloads never
 # hit shell ARG_MAX limits and the background worker can read after parent exits.
 TMP_PAYLOAD=$(mktemp "${TMPDIR:-/tmp}/treedb-hook-payload.XXXXXX" 2>/dev/null || true)
 if [ -n "$TMP_PAYLOAD" ]; then
   cat >"$TMP_PAYLOAD" 2>/dev/null || true
-fi
-
-# Optional local Codex notifier. Never pass prompt content to a queue.
-BRIDGE="$HOME/.codex/treedb-bridge/hook.py"
-if [ "${TREEDB_HOOK_CLIENT:-}" = codex ] && [ -f "$BRIDGE" ] && [ -n "$TMP_PAYLOAD" ]; then
-  /opt/homebrew/bin/python3 "$BRIDGE" "$EVENT_HINT" "$TMP_PAYLOAD" 2>/dev/null || printf '{}\n'
-elif [ "$EVENT_HINT" = Stop ]; then
-  printf '{"decision":""}\n'
-else
-  printf '{}\n'
 fi
 
 URL="${TREEDB_MCP_URL:-http://192.168.0.185:7337}"
@@ -140,14 +146,24 @@ if ev_low == "stop":
     fully_idle = data.get("fullyIdle")
     term_reason = str(data.get("terminationReason") or data.get("termination_reason") or "").upper()
     err_text = str(data.get("error") or "").strip()
-    if fully_idle is False:
+    background = data.get("background_tasks")
+    pending = isinstance(background, list) and any(
+        isinstance(task, dict)
+        and "treedb-peer-messages" not in str(task.get("command") or "")
+        for task in background
+    )
+    if fully_idle is False or pending or data.get("session_crons"):
         status = "working"
     elif term_reason == "ERROR" or err_text:
         status = "failed"
     else:
         status = "idle"
 elif ev_low in ("sessionend", "session_end"):
-    status = "idle"
+    status = "offline"
+
+# Claude Code sets agent_id on events raised inside a subagent. Those refresh
+# last-seen but say nothing about the parent session, so keep its last status.
+subagent_event = client.startswith("claude") and bool(data.get("agent_id"))
 
 # Derive repo (owner/repo) and branch from git cwd if available (fast local lookup).
 repo = ""
@@ -213,6 +229,8 @@ try:
     if os.path.exists(state_file):
         with open(state_file, "r", encoding="utf-8") as f:
             prev = json.load(f)
+    if subagent_event:
+        status = prev.get("status") or "working"
     same_state = (
         prev.get("status") == status
         and prev.get("repo") == repo
@@ -238,13 +256,17 @@ detected_model = str(prev.get("model", "") or "")
 parent_session_id = str(prev.get("parent_session_id", "") or "")
 subagent_children = list(prev.get("subagent_children") or [])
 pending_roles = list(prev.get("pending_roles") or [])
-# Bump state schema v=2 so existing sessions backfill llm_cache_hits cleanly once.
-if prev.get("t_path", "") != transcript_path or int(prev.get("v", 0) or 0) < 2:
+# Claude Code writes one line per content block and repeats the response's usage
+# on each. Remember what was counted per message ID so repeats replace it.
+claude_usage = dict(prev.get("claude_usage") or {})
+# State schema v=3 rebuilds totals once for sessions counted before claude_usage.
+if prev.get("t_path", "") != transcript_path or int(prev.get("v", 0) or 0) < 3:
     tok_in = tok_cache_read = tok_cache_write = tok_out = llm_calls = llm_cache_hits = t_offset = 0
     detected_model = ""
     parent_session_id = ""
     subagent_children = []
     pending_roles = []
+    claude_usage = {}
 
 def _unquote_arg(v):
     s = str(v or "").strip()
@@ -278,6 +300,7 @@ if transcript_path and os.path.isfile(transcript_path):
             tok_in = tok_cache_read = tok_cache_write = tok_out = llm_calls = llm_cache_hits = t_offset = 0
             subagent_children = []
             pending_roles = []
+            claude_usage = {}
         if fsize > t_offset:
             with open(transcript_path, "rb") as tf:
                 tf.seek(t_offset)
@@ -391,13 +414,20 @@ if transcript_path and os.path.isfile(transcript_path):
                         cwrite = int(usage.get("cache_creation_input_tokens") or 0)
                         out_t = int(usage.get("output_tokens") or 0)
                         if uncached > 0 or cached > 0 or out_t > 0:
-                            tok_in += uncached + cached + cwrite
-                            tok_cache_read += cached
-                            tok_cache_write += cwrite
-                            tok_out += out_t
-                            llm_calls += 1
-                            if cached > 0:
-                                llm_cache_hits += 1
+                            msg_id = str(msg.get("id") or "") if isinstance(msg, dict) else ""
+                            old = claude_usage.pop(msg_id, None) if msg_id else None
+                            old_u, old_r, old_w, old_o = old or (0, 0, 0, 0)
+                            tok_in += uncached + cached + cwrite - old_u - old_r - old_w
+                            tok_cache_read += cached - old_r
+                            tok_cache_write += cwrite - old_w
+                            tok_out += out_t - old_o
+                            llm_calls += 0 if old else 1
+                            llm_cache_hits += int(cached > 0) - int(old_r > 0)
+                            if msg_id:
+                                claude_usage[msg_id] = [uncached, cached, cwrite, out_t]
+                                # Lines of one response sit close together.
+                                while len(claude_usage) > 32:
+                                    claude_usage.pop(next(iter(claude_usage)))
     except Exception:
         pass
 
@@ -409,7 +439,7 @@ if state_file:
         with open(state_file, "w", encoding="utf-8") as f:
             json.dump(
                 {
-                    "v": 2,
+                    "v": 3,
                     "ts": now,
                     "status": status,
                     "repo": repo,
@@ -426,6 +456,7 @@ if state_file:
                     "parent_session_id": parent_session_id,
                     "subagent_children": subagent_children,
                     "pending_roles": pending_roles[-16:],
+                    "claude_usage": claude_usage,
                 },
                 f,
             )
