@@ -49,8 +49,8 @@ Ask the reviewer to quote exact locations and explain the reading friction where
 ## Gate 3: Source-Pinned Fidelity (Fresh Reader, Frozen Source + Candidate)
 
 Give a fresh read-only reviewer:
-- The **frozen upstream technical sources** (e.g., pinned architecture docs, benchmark `RESULTS.md`, config schemas) and the **pre-edit baseline page**, plus
-- The **frozen revised candidate** (both HTML/data source and `.md` twin if applicable),
+- The **frozen upstream technical sources** (e.g., pinned architecture docs, benchmark `RESULTS.md`, config schemas) and, when rewriting an existing page, the **pre-edit baseline page** (for net-new pages, compare against the frozen upstream sources alone and record the pre-edit baseline as inapplicable), plus
+- The **frozen revised candidate** (both HTML/data source and any `.md` / `llms` twins if present),
 with neutral instructions to hunt for any factual, scope, denominator, or configuration drift (`D12`).
 
 Require explicit verification of:
@@ -72,12 +72,12 @@ Require explicit verification of:
 Run deterministic verification matched to the deliverable type:
 
 ### 4A. Rendered Web Targets (Astro / React / Next / Static + Worker Sites)
-1. **Build, typecheck & test suite:** Run the repository's full typecheck and test suite (`npm run typecheck && npm test` or equivalent), verifying component catalog compliance, statement-only heading checks (zero `?`/`？` where required), product-domain link boundaries, and table cell markup checks.
-2. **HTML ↔ `.md` ↔ `llms-full.txt` parity:** Confirm the generated `.md` route twin and `llms-full.txt` include every section, table, setup block, and scope caveat from the HTML page without stale terminology.
+1. **Build, typecheck & test suite:** Run the repository's production build, typecheck, and test suite (`npm run build && npm run typecheck && npm test` or equivalent), verifying component catalog compliance, statement-only heading checks (zero `?`/`？` where required), product-domain link boundaries, and table cell markup checks.
+2. **HTML ↔ `.md` ↔ `llms.txt` ↔ `llms-full.txt` parity:** For every Markdown or LLM reference surface that exists in the repository (`.md` route twin, `llms.txt`, `llms-full.txt`), confirm parity of sections, tables, setup blocks, and scope caveats with the HTML page without stale terminology; record absent surfaces as inapplicable.
 3. **Headless browser geometry & interaction (`390px`, `1024px`, `1280px`, `1440px`, light & dark):**
    - At mobile (`390px`) and wide desktop (`1440px`) in both light and dark themes: verify HTTP `200`, zero console/network errors, single `<h1>`, copy-button clipboard accuracy, and zero document horizontal overflow (`document.documentElement.scrollWidth <= document.documentElement.clientWidth`).
    - Across desktop widths (`1024px`, `1280px`, `1440px`): verify every comparison `.table-wrap` / table container on the page fits without horizontal scrollbars (`el.scrollWidth <= el.clientWidth`), and every visible `<th>` column header maintains readable width (`>= 80px`, no vertical letter-stacking) on both the target page and any sibling page consuming shared tables.
-   - Add permanent route and desktop table-fit assertions to the repository's browser check script when missing.
+   - When authorized to edit, add permanent route and desktop table-fit assertions to the repository's browser check script if missing; for audit-only requests, report missing coverage instead of modifying test files.
 
 ### 4B. Standalone Markdown / README Targets (No Web Build or `.md` Twin)
 1. Verify heading hierarchy and repository heading conventions (e.g., informative statements rather than rhetorical questions).
@@ -92,7 +92,11 @@ Run deterministic verification matched to the deliverable type:
 When delegating to a fresh read-only subagent, keep Gate 1+2 free of upstream sources if running a pure reader test, or run two independent read-only subagents in parallel (**Reader Reviewer** for Gate 1 + Gate 2 with candidate only; **Fidelity Reviewer** for Gate 3 with frozen sources + candidate):
 
 - **Reader Reviewer (Gates 1 & 2 — candidate files ONLY):**
-  > *"Read ONLY `<candidate files>`. Assume you are an experienced external software engineer seeing this page for the first time with zero knowledge of the team's internal issue tracker. (1) Answer the Gate 1A opening-screen questions from the hero/walkthrough/metrics alone, then the Gate 1B full-page questions with short quotes, flagging anything unclear or unmotivated. (2) Read continuously top-to-bottom for Gate 2 Prose Flow & Scannability, quoting any leftover tracker/sprint/arm jargon, unpacked buzzwords, performative 'honest'/'strictly' labels, repetitive ticker kickers, em-dash chains, or cryptic table cells. Return explicit `PASS` or `FAIL` verdicts for Gate 1 and Gate 2 with line-pinned findings."*
+  > *"Read ONLY `<candidate files>` (do not read any other repository docs, diffs, or skill files). Assume you are an experienced external software engineer seeing this page for the first time with zero knowledge of the team's internal issue tracker.*
+  > *1. **Gate 1A (Opening screen — hero, walkthrough, and headline metrics ONLY):** (a) What problem with existing tools motivates this page? (b) What does the system do in plain operational steps, and when does it run? (c) Where does it deploy or integrate? (d) Flag any term, stage name, acronym, or number whose meaning or scope is unclear on first encounter.*
+  > *2. **Gate 1B (Full page):** With short quotes (allowing 'not explained'), state: (a) how the major pieces fit together from input to output; (b) for each benchmark/table, what varied, what baseline/control stayed fixed, what the columns count, and why the winning approach helped; (c) which approaches failed or lost and when (if ever) to use them; (d) what prerequisites and safe rollout steps setup requires; and (e) what the system explicitly does NOT do or does not yet have published benchmarks for.*
+  > *3. **Gate 2 (Prose flow & scannability):** Read top-to-bottom at normal reading speed and quote any leftover tracker/sprint/arm jargon, unpacked buzzwords, performative 'honest'/'strictly' labels, repetitive ticker kickers, em-dash chains, or cryptic table cells.*
+  > *Return explicit `PASS` or `FAIL` verdicts for Gate 1 and Gate 2 with line-pinned findings."*
 
 - **Fidelity Reviewer (Gate 3 — frozen sources + candidate files):**
-  > *"Compare `<frozen upstream sources + baseline files>` against `<candidate HTML + Markdown files>`. Check every number, range, unit, sample size, denominator (precision vs. recall, exact-head vs. all-push, local config vs. active MCP, valid MCP calls vs. >16 KiB output spills), negative/held result, unpublished benchmark boundary, CLI/TOML config requirement, prompt step, and HTML-vs-Markdown parity. Return an explicit `PASS` or `FAIL` verdict for Gate 3 with line-pinned citations for any discrepancy."*
+  > *"Compare `<frozen upstream sources (+ pre-edit baseline files when rewriting an existing page)>` against `<candidate HTML + any .md / llms twin files>`. Check every number, range, unit, sample size, denominator (precision vs. recall, exact-head vs. all-push, local config vs. active MCP, verified non-error MCP calls vs. client inline output spills), negative/held result, unpublished benchmark boundary, CLI/TOML config requirement, prompt step, and HTML-vs-twin parity. Return an explicit `PASS` or `FAIL` verdict for Gate 3 with line-pinned citations for any discrepancy."*

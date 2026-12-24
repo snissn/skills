@@ -85,16 +85,16 @@ Never declare a page de-slopped from author self-review alone. Freeze the edited
 
 1. **Gate 1 — Comprehension (Fresh Reader, Candidate Only):** Test the hero + walkthrough in isolation first, then the full page, using a fresh read-only subagent given **only** the revised text and target audience (no source docs, no ledger, no list of fixes). Fail if the reader must guess what problem the product solves, what an internal term means, what a benchmark compares, or what is excluded from scope.
 2. **Gate 2 — Prose Flow & Scannability (Fresh Reader, Candidate Only):** Read continuously at normal reading speed across headings, paragraphs, transitions, and table cells. Fail if tracker shorthand, coined buzzwords, performative `"honest"` labels, repetitive ticker kickers, em-dash chains, or cryptic table cells remain.
-3. **Gate 3 — Source-Pinned Fidelity (Fresh Reader, Frozen Source + Candidate):** Audit every claim, number, range, unit, denominator (`precision` vs. `recall`, `exact-head` vs. `all-push`, `local config` vs. `MCP tool calls`, `valid MCP calls` vs. `>16 KiB spills`), config key, prompt instruction, and unpublished scope boundary against the frozen upstream docs and baseline page (`D12`).
+3. **Gate 3 — Source-Pinned Fidelity (Fresh Reader, Frozen Source + Candidate):** Audit every claim, number, range, unit, denominator (`precision` vs. `recall`, `exact-head` vs. `all-push`, `local config` vs. `MCP tool calls`, `verified non-error MCP calls` vs. `>20 KiB` client output spills), config key, prompt instruction, and unpublished scope boundary against the frozen upstream docs and, when rewriting an existing page, the pre-edit baseline page (`D12`; for net-new pages, record the pre-edit baseline as inapplicable).
 4. **Gate 4 — Surface, Twin Parity & Layout Verification:**
-   - **Rendered web targets:** Run build, typecheck, unit/link/catalog tests, HTML ↔ `.md` ↔ `llms-full.txt` parity checks, and headless browser checks at mobile (`390px`) and desktop (`1024px`, `1280px`, `1440px`) in light and dark modes confirming `0px` document overflow and `0px` unintended desktop table overflow. Add permanent browser route coverage if missing.
+   - **Rendered web targets:** Run production build, typecheck, and unit/link/catalog tests; check parity across any HTML, `.md` twin, `llms.txt`, and `llms-full.txt` surfaces that exist in the repository (recording absent surfaces as inapplicable); and run headless browser checks at mobile (`390px`) and desktop (`1024px`, `1280px`, `1440px`) in light and dark modes confirming `0px` document overflow and `0px` unintended desktop table overflow. When authorized to edit, add permanent browser route coverage if missing (for audit-only requests, report missing coverage instead of editing test files).
    - **Standalone Markdown / README targets:** Verify Markdown heading rules, relative/external links, fenced code blocks, and table scannability; record web-build, `.md` twin, and browser viewport sub-checks as explicitly inapplicable.
 
 If fresh subagents are unavailable in the active harness, perform separate single-purpose passes and disclose that same-agent fallback in the final report.
 
 ## Step 5: Iterate, Validate & Report
 
-- Repair every critical or major finding from Gates 1–4. Whenever a prose edit changes claims, numbers, or table cells, re-freeze and re-run the affected gates on the exact final candidate.
+- Repair every critical or major finding from Gates 1–4. Whenever an edit materially changes wording, claims, numbers, or table cells, re-freeze and re-run the affected comprehension, prose, factual, and surface gates on the exact final candidate.
 - Stop when the entry point orients an outside engineer immediately, prose reads cleanly at normal speed, every number and denominator matches the frozen source, and all build/parity/viewport checks pass.
 - In your final report, list:
   1. Target files and twins updated (with commit/PR identity if applicable).

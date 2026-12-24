@@ -103,7 +103,7 @@ Use `D01`–`D12` to diagnose why an accurate technical web page, README, archit
 
 - **Detection prompt:** Did the HTML/component page get rewritten while its `.md` twin (`/page.md` / `Accept: text/markdown`), `llms.txt`, `llms-full.txt`, or `<meta name="description">` kept old tracker jargon, omitted tables, or diverged on numbers and caveats?
 - **Reader effect:** Coding agents, curl users, and search previews ingest stale or contradictory specifications.
-- **Repair:** Update the `.md` generator, `llms-full.txt` inputs, and page `<title>` / `description` alongside the HTML component so all surfaces expose the same hierarchy, tables, commands, and caveats.
+- **Repair:** Update the `.md` generator, `llms.txt` (when maintained), `llms-full.txt` inputs, and page `<title>` / `description` alongside the HTML component so all published surfaces expose the same hierarchy, tables, commands, and caveats.
 
 ---
 
