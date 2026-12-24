@@ -17,6 +17,7 @@ Make a technically capable reader understand the argument without already knowin
 - Keep repository writes, publication, external messages and experiments within existing authorization. Editorial work does not authorize changing the model or running a research program.
 - Use authoritative sources. Keep models, apparatuses and versions distinct; do not import a stronger result from a related construction.
 - For a complete paper, thesis or report, read [the full-document workflow](references/full-document-workflow.md). Define the entire deliverable, including appendices, figures, captions, tables and references. Keep separately published supporting material distinct from the text being rewritten. Preserve accepted passages unless integration exposes a concrete inconsistency.
+- For public product pages, engineering documentation, `README`s, and benchmark web pages (rather than scientific manuscripts or formal technical reports), use `deslop-technical-page`.
 
 ## Read and map before rewriting
 
