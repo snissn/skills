@@ -1,6 +1,6 @@
-# Technical-Page Slop Diagnostic Catalogue (`D01`–`D12`)
+# Technical-Page Slop Diagnostic Catalogue (`D01`–`D15`)
 
-Use `D01`–`D12` to diagnose why an accurate technical web page, README, architecture guide, or benchmark report feels dense, defensive, or AI-assembled ("technical slop"). Record exact passages, reader effects, and repairs in your private working ledger. Do not cite `D01`–`D12` codes inside published prose.
+Use `D01`–`D15` to diagnose why an accurate technical web page, README, architecture guide, or benchmark report feels dense, defensive, or AI-assembled ("technical slop"). Record exact passages, reader effects, and repairs in your private working ledger. Do not cite `D01`–`D15` codes inside published prose.
 
 ---
 
@@ -120,3 +120,27 @@ Use `D01`–`D12` to diagnose why an accurate technical web page, README, archit
 - **Detection prompt:** Did smoothing a sentence accidentally alter a technical claim—such as rounding `52–253 ms` to `"sub-100 ms"`, turning **precision on posted findings** (`14/14` verified on `n=5` live PRs, recall unmeasured) into `"100% accuracy / caught all bugs"`, merging a local-config clean-PR result (`50–70% → 10%` where MCP tools were deferred behind `ToolSearch`) with an active-MCP `0%` clean-PR control run, confusing **valid MCP tool calls** (`70/70`, `152/160`) with `"verified citations"`, or dropping required config lines?
 - **Reader effect:** Introduces factual errors into public benchmarks or breaks operator setups.
 - **Repair:** Check every edited number, unit, denominator, comparator, and config key line-by-line against your Step 1 Fact Ledger and enforce an independent **Gate 3 Source-Pinned Fidelity** review before publishing.
+
+---
+
+## `D13` · Soap-Opera Teasers & Overloaded Modifier Titles
+
+- **Detection prompt:** Do summaries, abstracts, or section intros announce that results exist without stating them (*"we prove five bounds characterizing performance"*, *"benchmarks confirm both where we lead and where baselines retain advantages"*), or do titles stuff implementation mechanics and small-print metric lists ahead of the core claim?
+- **Reader effect:** Wastes the reader's attention on throat-clearing trailers instead of delivering the actual engineering finding; clutters titles with implementation adjectives that belong in Sentence 1 of the body.
+- **Repair:** Put the system's core category and defendable claim in the title, put the concrete mechanism in Sentence 1, state the actual findings and representative numbers directly in calm declarative prose, and delete any clause whose removal changes nothing factual.
+
+---
+
+## `D14` · Garden-Path & Right-Delayed Sentences
+
+- **Detection prompt:** Do titles or sentences withhold the core noun/subject until the very end (*"Outperforming Baselines with Batched Logging and Block Compression in a B-Tree"*, *"Validated continuously across 50 suites, System X..."*), or wedge 40+ words of modifiers between a grammatical subject and its verb?
+- **Reader effect:** Forces the reader to hold unanchored modifiers in working memory and reparse the sentence upon reaching the final noun or verb.
+- **Repair:** Lead with **Subject + Core Category + Active Verb** (*"System X is a B-tree engine that..."*) and keep verbs adjacent to their subjects.
+
+---
+
+## `D15` · Category / Type-Mismatched Comparisons
+
+- **Detection prompt:** Does a comparative verb (*outperforms*, *beats*, *replaces*) compare an **engine or data structure** on the left against a **process, verb, or sub-step** on the right (*"a storage engine that outperforms background compaction"*), or introduce a baseline without stating why that comparator tests the claim?
+- **Reader effect:** Reads as logically sloppy even when the underlying benchmark is sound.
+- **Repair:** Match grammatical and technical types on both sides of every comparison (*engine vs. engine*, *index vs. index*, *operation vs. operation*), state the comparison axis where needed, and briefly explain why the chosen baseline represents the competing design class.

@@ -74,7 +74,9 @@ Perform a separate pass at ordinary reading speed, using only the candidate and 
 
 Ask the reviewer to identify passages where they must mentally translate stiff wording, infer a purpose or relation that has not been established, or restart because the topic has changed abruptly. Check in particular:
 
-- Whether each sentence develops an active subject or question and gives the next sentence a useful starting point.
+- Whether each sentence leads with its grammatical subject and core category (`W56`) rather than delaying what the subject *is* until the end of a garden-path clause, opening with long dangling participles, or separating subject and verb by long modifier lists, and whether it gives the next sentence a useful starting point.
+- Whether every comparison matches grammatical and technical types on both sides (`W57`: engine vs. engine, data structure vs. data structure, operation vs. operation) and motivates why each comparator or formal model appears.
+- Whether the title and abstract state the contribution, positive claims, and representative measurements directly (`W55`) rather than spending the abstract's opening on textbook background, teasing unstated results (*"we prove five results..."*, *"benchmarks confirm where we lead..."*), or rattling off a salesy scoreboard.
 - Whether an objective, benchmark, requirement, intervention or comparison has its necessary context before a shorthand label stands for it.
 - Whether the prose tells what happens or repeatedly announces an editorial task.
 - Whether definitions are integrated into the explanation or presented as disconnected dictionary entries.

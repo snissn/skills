@@ -17,7 +17,7 @@ Use this skill when creating, auditing, or rewriting:
 - Public `README.md` files, setup guides, and `.md` / `llms.txt` / `llms-full.txt` documentation twins.
 
 Scope boundaries:
-- **Scientific manuscripts, theorem papers, physics derivations, multi-era theory primers, and formal technical reports:** use `rewrite-scientific-prose` instead (`W01`–`W54`, including [theory-unification-and-primers.md](../rewrite-scientific-prose/references/theory-unification-and-primers.md) for multi-paper cold-reader primers, mathematical premises, preparation ensembles, and quantifier order; repository `README.md` landing guides for scientific projects may compose both skills' vocabulary boundaries).
+- **Scientific manuscripts, theorem papers, physics derivations, multi-era theory primers, and formal technical reports:** use `rewrite-scientific-prose` instead (`W01`–`W57`, including [theory-unification-and-primers.md](../rewrite-scientific-prose/references/theory-unification-and-primers.md) for multi-paper cold-reader primers, mathematical premises, preparation ensembles, and quantifier order; repository `README.md` landing guides for scientific projects may compose both skills' vocabulary boundaries).
 - **Visual design systems, CSS architecture, and interactive dashboard UX:** compose with `frontend-skill` or `ui-iterative-ux-polish` when visual layout or component styling also needs redesign; do not bypass a repository's design-system component catalog with ad-hoc route-local CSS.
 - **Write boundary:** respect audit-only requests. When authorized to edit, keep changes strictly within owned files and preserve all repository build, test, and performance gates (any material build/runtime performance regression blocks mergeability until resolved or explicitly accepted).
 
@@ -36,9 +36,9 @@ Before rewriting a sentence, inspect the current page and its authoritative upst
 
 If the current page summary contradicts the pinned upstream source or omits a qualifying denominator, resolve the conflict in favor of the verified upstream evidence and record the correction in the ledger.
 
-## Step 2: Diagnose Technical-Page Slop (`D01`–`D12`)
+## Step 2: Diagnose Technical-Page Slop (`D01`–`D15`)
 
-Read [the technical-page slop catalogue](references/deslop-catalogue.md) and scan the page for `D01`–`D12`:
+Read [the technical-page slop catalogue](references/deslop-catalogue.md) and scan the page for `D01`–`D15`:
 
 | ID | Failure pattern | Core repair |
 | --- | --- | --- |
@@ -54,6 +54,9 @@ Read [the technical-page slop catalogue](references/deslop-catalogue.md) and sca
 | `D10` | Split-brain human vs. machine twins | Keep HTML, `.md` twins, `llms-full.txt`, and meta descriptions structurally and factually aligned. |
 | `D11` | Design-system, heading, and layout-coverage gaps | Follow catalog components and statement-only heading rules; cover the route in automated browser layout/copy tests. |
 | `D12` | Over-smoothing precision and denominator loss | Never round a range (`52–253 ms` → `<100 ms`), drop `n=5`, conflate precision with recall, or delete required config keys. |
+| `D13` | Teaser meta-announcements & overloaded titles | State concrete claims and numbers directly instead of teasing *"results confirm where we lead"*; strip implementation-spec clutter from titles so every word earns its keep. |
+| `D14` | Garden-path / right-delayed subjects | Put the subject and core noun up front (`System X is a <Category> that...`) instead of withholding what the subject is until the end of a participial or prepositional chain. |
+| `D15` | Category/type-mismatched comparisons | Match types on both sides of comparative verbs (*engine vs. engine*, *index vs. index*, *pass vs. pass*) rather than comparing a system against a background verb/process. |
 
 ## Step 3: Rebuild the Page Hierarchy & Connected Prose
 
@@ -98,6 +101,6 @@ If fresh subagents are unavailable in the active harness, perform separate singl
 - Stop when the entry point orients an outside engineer immediately, prose reads cleanly at normal speed, every number and denominator matches the frozen source, and all build/parity/viewport checks pass.
 - In your final report, list:
   1. Target files and twins updated (with commit/PR identity if applicable).
-  2. Key `D01`–`D12` defects repaired and shared-consumer invariants preserved.
+  2. Key `D01`–`D15` defects repaired and shared-consumer invariants preserved.
   3. Gate 1–4 review outcomes (recording fresh-subagent vs. same-agent mode and exact viewport/test commands run).
   4. Any genuine upstream ambiguities or out-of-scope follow-ups left untouched.
