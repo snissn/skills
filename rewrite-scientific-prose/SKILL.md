@@ -9,8 +9,11 @@ Version 1.7. Map the source, rebuild the argument, review comprehension, prose a
 
 Make a technically capable reader understand the argument without already knowing the author's private vocabulary. Treat factual preservation, reader comprehension and natural connected prose as separate requirements. An accurate passage that can be reconstructed with effort may still fail as writing.
 
-## Establish the task
+## Establish the task & scale ceremony to scope
 
+- **Match ceremony to scope (Fast Prose-Edit Mode vs. Full-Audit Mode):**
+  - *Fast prose-edit / excerpt mode (default for titles, abstracts, single sections, or interactive section-by-section passes):* Treat the supplied manuscript text and tables as authoritative ground truth—do **not** audit external source code, do **not** read `claim-ledger.md`, `full-document-workflow.md`, or `review-protocol.md`, and do **not** build multi-row `W01`–`W57` or `C01`–`Cnn` tables in your reasoning. Read only the target passage (plus the body's theorem statements or summary tables if needed to replace abstract teasers with concrete numbers), apply the rules in this `SKILL.md` directly, verify comprehension, left-anchored flow, and numeric accuracy against the supplied text in one quick pass, and return promptly.
+  - *Full-document / formal-audit mode (only when rewriting a complete paper/report end-to-end, unifying a multi-era theory corpus, or when the user explicitly requests a diagnostic audit or independent multi-gate review):* Load the relevant files in `references/` below and run full ledger tracking and independent review gates.
 - Identify audience, purpose, source version, authorized editing span and deliverables. Infer routine details; ask only when a missing answer would change the scientific claim or authorization.
 - Distinguish a strict output-length limit from the span of source pages to edit. Read surrounding definitions and theorem statements when the excerpt depends on them.
 - Respect audit-only requests. For a repair, deliver actual revised text, not merely advice or an outline.
@@ -21,6 +24,8 @@ Make a technically capable reader understand the argument without already knowin
 - For public product pages, engineering documentation, `README`s, and benchmark web pages (rather than scientific manuscripts, primers or formal technical reports), use `deslop-technical-page`.
 
 ## Read and map before rewriting
+
+In **fast prose-edit / excerpt mode**, jot at most 3–5 mental notes (core claim, key numbers/regimes from the supplied text, and main prose defects) and skip directly to rewriting. In **full-document or formal-audit mode**, apply the full mapping below:
 
 Read [the diagnostic catalogue](references/diagnostic-catalogue.md). Use W01–W57 as detection prompts; record observed passages, reader effects, severity, repair and acceptance evidence. Classifications organize findings; they do not certify quality. Explain inapplicability when disposing of a requested check. A previous clean review does not close a new reader complaint: inspect why the earlier evidence missed it.
 
