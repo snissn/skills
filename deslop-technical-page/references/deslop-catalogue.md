@@ -127,7 +127,7 @@ Use `D01`–`D15` to diagnose why an accurate technical web page, README, archit
 
 - **Detection prompt:** Do summaries, abstracts, or section intros announce that results exist without stating them (*"we prove five bounds characterizing performance"*, *"benchmarks confirm both where we lead and where baselines retain advantages"*), or do titles stuff implementation mechanics and small-print metric lists ahead of the core claim?
 - **Reader effect:** Wastes the reader's attention on throat-clearing trailers instead of delivering the actual engineering finding; clutters titles with implementation adjectives that belong in Sentence 1 of the body.
-- **Repair:** Put the system's core category and defendable claim in the title, put the concrete mechanism in Sentence 1, state the actual findings and representative numbers directly in calm declarative prose, and delete any clause whose removal changes nothing factual.
+- **Repair:** Put the system's core category and defendable claim in the title (trimming 4-noun stacks and repeating parallel prepositions like *"in Theory and in Practice"* when separating distinct proof pillars); keep overview/abstract summaries at a single architectural level without filename or magic-constant trivia; follow a four-move summary arc (tension & objective $\to$ approach without low-level trivia $\to$ concrete findings and representative numbers $\to$ what changes for practitioners); and delete any clause whose removal changes nothing factual.
 
 ---
 
@@ -143,4 +143,4 @@ Use `D01`–`D15` to diagnose why an accurate technical web page, README, archit
 
 - **Detection prompt:** Does a comparative verb (*outperforms*, *beats*, *replaces*) compare an **engine or data structure** on the left against a **process, verb, or sub-step** on the right (*"a storage engine that outperforms background compaction"*), or introduce a baseline without stating why that comparator tests the claim?
 - **Reader effect:** Reads as logically sloppy even when the underlying benchmark is sound.
-- **Repair:** Match grammatical and technical types on both sides of every comparison (*engine vs. engine*, *index vs. index*, *operation vs. operation*), state the comparison axis where needed, and briefly explain why the chosen baseline represents the competing design class.
+- **Repair:** Match grammatical and technical types on both sides of every comparison and across every attached qualifier (*engine vs. engine*, *structure vs. structure*, *operation vs. operation*; never claiming to outperform a software binary *"in theory"*), state the comparison axis where needed, and briefly explain why the chosen baseline represents the competing design class.
