@@ -2,7 +2,7 @@
 
 An author who just rewrote a technical page already holds the private context that missing premises rely on. Always freeze the candidate files first (recording exact file paths and checksums or git diff state) and evaluate **Gate 1 (Comprehension)**, **Gate 2 (Prose Flow & Scannability)**, **Gate 3 (Source-Pinned Fidelity)**, and **Gate 4 (Surface, Twin Parity & Layout Verification)** separately.
 
-When subagents are available, use fresh read-only reviewers (`EnableWriteTools=false`, `EnableSubagentTools=false`). Do **not** pass your working ledger, `D01`–`D15` diagnosis, prior drafts, or desired verdict into Gate 1 or Gate 2; give Gate 3 only the frozen upstream sources, baseline page, and revised candidate without telling it whether to pass or fail.
+When subagents are available, use fresh read-only reviewers (`EnableWriteTools=false`, `EnableSubagentTools=false`). Do **not** pass your working ledger, `D01`–`D16` diagnosis, prior drafts, or desired verdict into Gate 1 or Gate 2; give Gate 3 only the frozen upstream sources, baseline page, and revised candidate without telling it whether to pass or fail.
 
 ---
 
@@ -41,7 +41,7 @@ Ask the reviewer to quote exact locations and explain the reading friction where
 3. **Performative meta-labels (`D04`):** phrases congratulating the text for being `"honest"`, `"strictly"`, `"deterministic"`, or `"zero-variance"`.
 4. **Synthetic AI rhythm (`D05`):** repetitive `A · B · C` ticker kickers on every section, back-to-back `—verbing` em-dash tails, or abrupt dictionary-style `"X is Y"` resets instead of connected sentences that build on active context.
 5. **Cryptic table cells (`D06`):** nested parenthetical codes, undefined abbreviations, or overstuffed cells that cannot be parsed in a single scan.
-6. **Soap-opera teasers, garden-path sentences, or type-mismatched comparisons (`D13`–`D15`):** sentences that announce results exist without stating them, withhold the subject or core noun until the end of a clause, or compare an engine/structure against a process/verb.
+6. **Soap-opera teasers, garden-path sentences, type-mismatched comparisons, or negative strawman constructions (`D13`–`D16`):** sentences that announce results exist without stating them, withhold the subject or core noun until the end of a clause, compare an engine/structure against a process/verb, or teach a rejected design only to pivot with *"Instead..."* / *"Rather than..."*.
 
 **Fail Gate 2** if recurring slop patterns, stiff transitions, or cryptic table cells remain—even if a careful reader could reconstruct the facts in Gate 1.
 

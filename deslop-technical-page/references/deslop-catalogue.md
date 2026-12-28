@@ -1,6 +1,6 @@
-# Technical-Page Slop Diagnostic Catalogue (`D01`–`D15`)
+# Technical-Page Slop Diagnostic Catalogue (`D01`–`D16`)
 
-Use `D01`–`D15` to diagnose why an accurate technical web page, README, architecture guide, or benchmark report feels dense, defensive, or AI-assembled ("technical slop"). Record exact passages, reader effects, and repairs in your private working ledger. Do not cite `D01`–`D15` codes inside published prose.
+Use `D01`–`D16` to diagnose why an accurate technical web page, README, architecture guide, or benchmark report feels dense, defensive, or AI-assembled ("technical slop"). Record exact passages, reader effects, and repairs in your private working ledger. Do not cite `D01`–`D16` codes inside published prose.
 
 ---
 
@@ -144,3 +144,11 @@ Use `D01`–`D15` to diagnose why an accurate technical web page, README, archit
 - **Detection prompt:** Does a comparative verb (*outperforms*, *beats*, *replaces*) compare an **engine or data structure** on the left against a **process, verb, or sub-step** on the right (*"a storage engine that outperforms background compaction"*), or introduce a baseline without stating why that comparator tests the claim?
 - **Reader effect:** Reads as logically sloppy even when the underlying benchmark is sound.
 - **Repair:** Match grammatical and technical types on both sides of every comparison and across every attached qualifier (*engine vs. engine*, *structure vs. structure*, *operation vs. operation*; never claiming to outperform a software binary *"in theory"*), state the comparison axis where needed, and briefly explain why the chosen baseline represents the competing design class.
+
+---
+
+## `D16` · Negative Constructions, Strawman Foils & Contrived Dummy Props
+
+- **Detection prompt:** Do paragraphs open by explaining an unchosen design or anti-pattern only to pivot with *"Instead, System X..."* or *"Rather than bolting / repeating / treating A as B, System X..."*, or invent contrived word-problem scenarios with dummy algebraic symbols (`[k_1, k_2]`) that merely repeat earlier trade-offs?
+- **Reader effect:** Forces the reader to learn and discard a design you did not build before discovering what you actually built, and clutters prose with disposable symbols that never do mathematical work.
+- **Repair:** Excise the strawman opener and contrived word problem; state directly what the system builds and why it solves the problem, keeping external architecture comparisons in dedicated comparison tables or related-work sections.
