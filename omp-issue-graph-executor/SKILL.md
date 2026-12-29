@@ -103,8 +103,9 @@ by default.
   concurrency for this graph.
 - Keep one implementation worker per node and reuse its lane for fix loops. Do
   not launch implementer, benchmark, and reviewer agents for the same PR. An
-  independent review agent runs only on a mature high-risk PR or a concrete
-  disputed finding, and never concurrently with that PR's implementer.
+  independent review agent runs only for the bounded ~60s pre-push gate on
+  qualifying non-trivial commits, a mature high-risk PR, or a concrete disputed
+  finding, and never concurrently with that PR's implementer.
 - Do not delegate inventory, status polling, simple CI-log extraction, tracker
   edits, branch synchronization, or merge commands unless delegation saves
   meaningful elapsed time.
@@ -136,7 +137,7 @@ pinned when the surface cannot pin it.
 | Coordinator/final gate | this session (no subagent) | DAG ownership, contract decisions, integration, deep review, blockers, merges. Never spawn a replacement coordinator. |
 | Implementation worker | `task` | One ready issue: implementation, focused tests, PR push/update, fix loop. |
 | Inventory/research | `scout` | Read-only live-state passes or broad codebase mapping that genuinely saves coordinator time. |
-| Independent review | `reviewer` / `security-reviewer` | Bounded quality/security pass on a mature high-risk PR or disputed finding. Read-only. |
+| Independent review | `reviewer` / `security-reviewer` | Bounded ~60s pre-push boundary check on qualifying commits, quality/security pass on a mature high-risk PR, or disputed finding. Read-only. |
 | Mechanical support | `sonic` | Strictly mechanical bulk updates or data collection only. |
 
 Workers stay at depth one. Every assignment states: you are a direct child, you
@@ -211,7 +212,7 @@ external AI reviews.
    integration work. Check `hub jobs`/`hub logs` at milestones, steer via
    `hub send`, verify git/PR reality independently before accepting results,
    and `hub cancel` stalled jobs promptly.
-10. **Mature each PR.** Before pushing non-trivial initial or review-fix changes (concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC), apply `github-pr-mergeable`'s **Pre-Push 60-Second Adversarial Self-Review Gate** (run a ~60s fresh-context `reviewer` subagent check on `git diff <base>` in the coordinator, or run the 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist in depth-1 `task` workers) and **Minimal-Boundary Scope Containment** (prefer minimal fail-closed boundaries over rewriting untouched subsystems). Complete internal deep review, fix findings, focused plus broader affected tests, performance evidence, and exact-head-accurate PR body before external AI review.
+10. **Mature each PR.** Before pushing non-trivial initial or review-fix changes (concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC), apply `github-pr-mergeable`'s **Pre-Push 60-Second Adversarial Self-Review Gate** (commit locally and run a ~60s fresh-context `reviewer` subagent check on `git diff <base>..<candidate_sha>` in the coordinator, or run the 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist on `git diff <base>..HEAD` in depth-1 `task` workers) and **Minimal-Boundary Scope Containment** (prefer minimal fail-closed boundaries over rewriting untouched subsystems). Complete thorough internal review, fix findings, focused plus broader affected tests, performance evidence, and exact-head-accurate PR body before external AI review.
 11. **Apply merge gates.** Use `github-pr-mergeable` including the deterministic
     Codex classifier and repository review-stop rules. A worker's
     `mergeable-candidate` recommendation is never a final decision.
