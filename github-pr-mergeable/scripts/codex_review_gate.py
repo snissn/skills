@@ -19,6 +19,13 @@ from typing import Any
 
 DEFAULT_CODEX_LOGINS = {"chatgpt-codex-connector"}
 DEFAULT_CODERABBIT_LOGINS = {"coderabbitai"}
+DEFAULT_TREEDB_REVIEW_LOGINS = {"treedb-autoreview"}
+TREEDB_REVIEW_MARKER_RE = re.compile(
+    r"<!--\s*treedb-code-review:v1\s+(\{.*?\})\s*-->", re.DOTALL
+)
+CODERABBIT_ZERO_ACTIONABLE_RE = re.compile(
+    r"actionable\s+comments\s+posted:\s*0\b", re.IGNORECASE
+)
 REVIEWED_COMMIT_RE = re.compile(
     r"reviewed\s+commit[^0-9a-f]{0,20}([0-9a-f]{7,40})\b", re.IGNORECASE
 )
@@ -120,6 +127,47 @@ def _artifact(kind: str, timestamp: str, url: str, body: str, state: str = "") -
 
 def _is_clean_review(review: dict[str, Any]) -> bool:
     return (review.get("state") or "").upper() == "APPROVED" or bool(CLEAN_RE.search(review.get("body", "")))
+
+
+def _parse_treedb_review_markers(body: str) -> list[dict[str, Any]]:
+    if not body or "treedb-code-review:v1" not in body:
+        return []
+    parsed: list[dict[str, Any]] = []
+    for raw in TREEDB_REVIEW_MARKER_RE.findall(body):
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        commit_sha = payload.get("commit_sha")
+        status = payload.get("status")
+        findings = payload.get("findings")
+        if (
+            not isinstance(commit_sha, str)
+            or not re.fullmatch(r"[0-9a-fA-F]{40}", commit_sha.strip())
+            or not isinstance(status, str)
+            or not status.strip()
+            or not isinstance(findings, int)
+            or isinstance(findings, bool)
+            or findings < 0
+        ):
+            continue
+        parsed.append({
+            "commit_sha": commit_sha.strip().lower(),
+            "status": status.strip().lower(),
+            "findings": findings,
+        })
+    return parsed
+
+
+def _is_coderabbit_finding_review(review: dict[str, Any]) -> bool:
+    if _is_clean_review(review):
+        return False
+    body = review.get("body") or ""
+    if CODERABBIT_RATE_LIMIT_RE.search(body) or CODERABBIT_ZERO_ACTIONABLE_RE.search(body):
+        return False
+    return True
 
 
 def _request_artifact(comment: dict[str, Any]) -> dict[str, str]:
@@ -245,6 +293,30 @@ def classify(
         and not _is_clean_review(review)
         and (review.get("commit_id") or _reviewed_commit(review.get("body", "")))
     }
+    coderabbit_finding_heads = {
+        str(review.get("commit_id") or _reviewed_commit(review.get("body", ""))).lower()
+        for review in data.get("reviews", [])
+        if _is_codex_login(_login(review.get("user")), DEFAULT_CODERABBIT_LOGINS)
+        and _is_coderabbit_finding_review(review)
+        and (review.get("commit_id") or _reviewed_commit(review.get("body", "")))
+    }
+    treedb_finding_heads: set[str] = set()
+    for item in (*data.get("reviews", []), *data.get("comments", [])):
+        if not isinstance(item, dict):
+            continue
+        if not _is_codex_login(_login(item.get("user")), DEFAULT_TREEDB_REVIEW_LOGINS):
+            continue
+        body = item.get("body") or ""
+        markers = _parse_treedb_review_markers(body)
+        if markers:
+            for marker in markers:
+                if marker["status"] == "completed" and marker["findings"] > 0:
+                    treedb_finding_heads.add(marker["commit_sha"])
+        elif "state" in item and not _is_clean_review(item):
+            commit = item.get("commit_id") or _reviewed_commit(body)
+            if commit:
+                treedb_finding_heads.add(str(commit).lower())
+    combined_finding_heads = finding_heads | coderabbit_finding_heads | treedb_finding_heads
     total_codex_threads = 0
 
     unresolved_threads = []
@@ -414,13 +486,13 @@ def classify(
     warning_reasons = []
     if warn_total_requests > 0 and len(all_requests) >= warn_total_requests:
         warning_reasons.append(f"total review requests {len(all_requests)} reached warning {warn_total_requests}")
-    if warn_finding_heads > 0 and len(finding_heads) >= warn_finding_heads:
-        warning_reasons.append(f"finding-bearing heads {len(finding_heads)} reached warning {warn_finding_heads}")
+    if warn_finding_heads > 0 and len(combined_finding_heads) >= warn_finding_heads:
+        warning_reasons.append(f"finding-bearing heads {len(combined_finding_heads)} reached warning {warn_finding_heads}")
     churn_reasons = []
     if max_total_requests > 0 and len(all_requests) >= max_total_requests:
         churn_reasons.append(f"total review requests {len(all_requests)} reached hard limit {max_total_requests}")
-    if max_finding_heads > 0 and len(finding_heads) >= max_finding_heads:
-        churn_reasons.append(f"finding-bearing heads {len(finding_heads)} reached hard limit {max_finding_heads}")
+    if max_finding_heads > 0 and len(combined_finding_heads) >= max_finding_heads:
+        churn_reasons.append(f"finding-bearing heads {len(combined_finding_heads)} reached hard limit {max_finding_heads}")
     churn_exhausted = bool(churn_reasons)
 
     unavailable_artifacts = [item for item in exact_artifacts
@@ -534,7 +606,10 @@ def classify(
         "exact_head_artifact_count": len(exact_artifacts),
         "request_count_for_head": request_count,
         "total_request_count": len(all_requests),
-        "finding_head_count": len(finding_heads),
+        "finding_head_count": len(combined_finding_heads),
+        "codex_finding_head_count": len(finding_heads),
+        "coderabbit_finding_head_count": len(coderabbit_finding_heads),
+        "treedb_finding_head_count": len(treedb_finding_heads),
         "total_codex_thread_count": total_codex_threads,
         "review_churn_warning": bool(warning_reasons),
         "review_churn_warning_reasons": warning_reasons,
@@ -985,6 +1060,22 @@ def self_test() -> None:
         fetch=lambda _args: {"data": {"resolveReviewThread": {"thread": {"id": "cr-replied-1", "isResolved": True}}}},
     )
     assert resolved == ["cr-replied-1"] and replied_bot_thread["isResolved"] and not unreplied_bot_thread["isResolved"]
+
+    # Finding-bearing heads across Codex, CodeRabbit, and treedb-autoreview all contribute to finding_head_count.
+    tr_bot = {"login": "treedb-autoreview[bot]"}
+    multi_reviewer_reviews = [
+        {"user": cr_bot, "commit_id": "b" * 40, "state": "COMMENTED", "body": "<!-- actionable-findings-layout:v1 -->\n## Review comments"},
+        {"user": cr_bot, "commit_id": "e" * 40, "state": "COMMENTED", "body": "Actionable comments posted: 0"},
+        {"user": tr_bot, "commit_id": "c" * 40, "state": "COMMENTED", "body": f'<!-- treedb-code-review:v1 {{"commit_sha":"{"c" * 40}","status":"completed","findings":2}} -->'},
+        {"user": tr_bot, "commit_id": "f" * 40, "state": "COMMENTED", "body": f'<!-- treedb-code-review:v1 {{"commit_sha":"{"f" * 40}","status":"completed","findings":0}} -->'},
+        {"user": bot, "commit_id": "d" * 40, "state": "COMMENTED", "body": "Codex Review suggestions"},
+    ]
+    result = classify(_fixture(head=head, comments=[structured_clean], reviews=multi_reviewer_reviews))
+    assert result["finding_head_count"] == 3
+    assert result["codex_finding_head_count"] == 1
+    assert result["coderabbit_finding_head_count"] == 1
+    assert result["treedb_finding_head_count"] == 1
+    assert result["review_churn_warning"]
 
     print("codex_review_gate self-test: PASS")
 
