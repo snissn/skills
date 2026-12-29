@@ -32,10 +32,11 @@ Prefer `SendMessage` to the worker that wrote the PR, since it still has the con
 
 ```text
 Repair PR #<N> at head <SHA> in <ABSOLUTE_PATH>.
+Load and follow `claude-issue-graph-executor/SKILL.md` (including its minimal-boundary, dual-invariant, and pre-push hold rules).
 Findings: <LIST_WITH_THREAD_IDS_AND_LOG_EXCERPTS>.
-Check each finding against the code. Fix valid ones (preferring minimal fail-closed boundaries over rewriting untouched subsystems), and answer invalid ones with evidence. Look for the same mistake elsewhere in the diff.
+Check each finding against the code. Fix valid ones (preferring minimal fail-closed boundaries over rewriting untouched subsystems, and verifying both termination under zero-progress churn and full-scale completeness without magic-number cutoffs), and answer invalid ones with evidence. Look for the same mistake elsewhere in the diff.
 Before pushing non-trivial repairs (concurrency/locks/atomics, cache eviction/accounting, formats, state machines, or >50 non-test LOC), commit locally and audit `git diff <BASE_SHA>..HEAD` against `github-pr-mergeable`'s 5-point boundary checklist (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/skill-parity blast radius, and PR CI `-run` regex coverage for new or modified `Test*` functions).
-Make one push containing all fixes. Report the new SHA, the disposition of each finding, and check results.
+If `finding_head_count >= 2` (across Codex, `treedb-autoreview`, or CodeRabbit) or the repair exceeds `30` non-test LOC of concurrency/state-machine/subprocess logic, commit locally (`DO NOT git push`) and return the candidate SHA to the coordinator for fresh-context `graph-reviewer` review before pushing. Otherwise, make one push containing all fixes. Report the new SHA, the disposition of each finding, and check results.
 ```
 
 ## Independent reviewer
