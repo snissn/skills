@@ -258,10 +258,15 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(w.evaluate(args(), snapshot(legacy))[:2], ("failure", 1))
 
     def test_cancellation_and_inconclusive_do_not_pass(self):
-        for conclusion, event in [("CANCELLED", "cancelled"), ("SKIPPED", "intervention"),
+        for conclusion, event in [("CANCELLED", "cancelled"),
                                   ("NEUTRAL", "intervention"), ("ACTION_REQUIRED", "intervention")]:
             with self.subTest(conclusion=conclusion):
                 self.assertEqual(w.evaluate(args(), snapshot(check(status="COMPLETED", conclusion=conclusion)))[0], event)
+        # Branch-protected path-filtered SKIPPED checks satisfy GitHub branch protection unless explicitly
+        # required via --require-check or an aggregate gate (CI Gate / Full Sweep Gate).
+        self.assertEqual(w.evaluate(args(), snapshot(check(status="COMPLETED", conclusion="SKIPPED")))[:2], ("ci_success", 0))
+        self.assertEqual(w.evaluate(args(), snapshot(check("CI Gate", "COMPLETED", "SKIPPED")))[:2], ("intervention", 4))
+        self.assertEqual(w.evaluate(args("--require-check", "build"), snapshot(check(status="COMPLETED", conclusion="SKIPPED")))[:2], ("intervention", 4))
 
     def test_advisory_skipped_and_neutral_do_not_block_success(self):
         for conclusion in ["SKIPPED", "NEUTRAL"]:
