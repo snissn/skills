@@ -166,7 +166,7 @@ Use short rounds rather than finishing one independent lane while all others rem
 4. **Start validation:** run focused tests or a bounded build. When supported, leave the process in a named shell session.
 5. **Switch lanes:** work on another ready issue while the first lane’s validation runs.
 6. **Collect:** inspect every process result; do not leave unobserved background jobs.
-7. **Publish:** commit and push or adapter-publish coherent progress; update the PR body.
+7. **Publish:** before pushing or adapter-publishing non-trivial initial or review-fix changes (concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC), run `github-pr-mergeable`'s 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/skill-parity blast radius, and PR CI `-run` regex coverage for new `Test*` functions), and contain review follow-ups to minimal fail-closed boundaries rather than rewriting untouched subsystems. Then commit and push or adapter-publish coherent progress and update the PR body.
 8. **Review:** perform an internal deep review before requesting external AI review.
 9. **Gate:** move the lane to review, CI, fix, merge, or durable handoff state.
 

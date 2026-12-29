@@ -211,9 +211,7 @@ external AI reviews.
    integration work. Check `hub jobs`/`hub logs` at milestones, steer via
    `hub send`, verify git/PR reality independently before accepting results,
    and `hub cancel` stalled jobs promptly.
-10. **Mature each PR.** Internal deep review, fix findings, focused plus
-    broader affected tests, performance evidence, exact-head-accurate PR body
-    - all before external AI review.
+10. **Mature each PR.** Before pushing non-trivial initial or review-fix changes (concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC), apply `github-pr-mergeable`'s **Pre-Push 60-Second Adversarial Self-Review Gate** (run a ~60s fresh-context `reviewer` subagent check on `git diff <base>` in the coordinator, or run the 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist in depth-1 `task` workers) and **Minimal-Boundary Scope Containment** (prefer minimal fail-closed boundaries over rewriting untouched subsystems). Complete internal deep review, fix findings, focused plus broader affected tests, performance evidence, and exact-head-accurate PR body before external AI review.
 11. **Apply merge gates.** Use `github-pr-mergeable` including the deterministic
     Codex classifier and repository review-stop rules. A worker's
     `mergeable-candidate` recommendation is never a final decision.

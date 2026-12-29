@@ -120,7 +120,7 @@ Give the manager:
 - required conformance/compatibility checks for generic substrate changes;
 - instruction to produce a subtask plan before broad implementation;
 - instruction to report PR URL, branch, latest head SHA, checks, AI review status, tests, benchmarks, and blockers.
-- instruction not to request Codex or other review-credit-consuming AI reviews until the PR has coherent code, focused tests, required benchmark evidence or an explicit not-applicable rationale, an accurate PR body/status comment, no known local blockers, and latest-head CI running or green.
+- instruction not to request Codex or other review-credit-consuming AI reviews until the PR has coherent code, focused tests, required benchmark evidence or an explicit not-applicable rationale, an accurate PR body/status comment, no known local blockers, and latest-head CI running or green (applying `/skill:github-pr-mergeable`'s Pre-Push 60-Second Adversarial Self-Review Gate before non-trivial pushes and Minimal-Boundary Scope Containment on review follow-ups).
 
 ### 2. Monitor manager progress
 

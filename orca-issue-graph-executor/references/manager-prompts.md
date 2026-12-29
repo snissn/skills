@@ -35,7 +35,7 @@ Your tasks:
 2. Create a subtask plan and assign executor/reviewer agents with minimum appropriate thinking levels.
 3. Before implementation, report any contract or file-overlap risk that should change the graph.
 4. Implement only this issue's scope.
-5. Drive review/fix loops and PR readiness using github-pr-mergeable.
+5. Drive review/fix loops and PR readiness using github-pr-mergeable (including its Pre-Push 60-Second Adversarial Self-Review Gate before non-trivial pushes and Minimal-Boundary Scope Containment on review follow-ups).
 6. Treat material performance regressions as blockers: profile, optimize, rerun identical before/after evidence, and do not claim mergeability unless eliminated or explicitly accepted by the coordinator/user.
 7. Do not request Codex or other review-credit-consuming AI reviews until the PR is mature: coherent code pushed, focused tests and required benchmarks run or explained, PR body/status evidence current, no known local blockers, and latest-head CI running or green.
 8. Treat insufficient improvement as a blocker for optimization issues. If your evidence is neutral or below the tracker threshold, do not claim completion; profile, fix, or propose a measured blocker issue/graph edge for coordinator approval.

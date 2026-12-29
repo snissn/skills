@@ -16,6 +16,7 @@ Predecessor contract: <SNAPSHOT_OR_NONE>.
 Policy files to read first: <AGENTS_MD_PATHS>.
 
 Checks: <EXACT_COMMANDS>. For a bug, record the failure on unfixed code first.
+Before pushing non-trivial changes (concurrency/locks/atomics, cache eviction/accounting, formats, state machines, or >50 non-test LOC), audit your cold diff against `github-pr-mergeable`'s 5-point boundary checklist (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/skill-parity blast radius, and PR CI `-run` regex coverage for new `Test*` functions).
 Go commands run on <LEASED_HOST> with -p=<N>. The coordinator holds the compute lease <LEASE_ID>. Do not build Go on the laptop.
 TreeDB tools are deferred. Load them with ToolSearch, for example select:mcp__treedb__search_code,mcp__treedb__find_symbol. They index pushed commits only, so read your worktree directly for local edits.
 
