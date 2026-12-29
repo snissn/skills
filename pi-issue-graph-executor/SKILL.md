@@ -194,9 +194,7 @@ claim it was pinned.
    files and do useful local graph/CI/integration work. At each milestone,
    harvest results, verify git/PR reality independently, and update state. Stop
    stalled, obsolete, or completed workers promptly.
-10. **Mature each PR.** Perform internal deep review, fix findings, run focused
-    and broader affected tests, gather required performance evidence, and make
-    the PR body exact-head accurate before external AI review.
+10. **Mature each PR.** Before pushing non-trivial initial or review-fix changes (concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC), apply `github-pr-mergeable`'s **Pre-Push 60-Second Adversarial Self-Review Gate** (~60s fresh-context read-only check or 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist in depth-1 `pi_worker.py` children) and **Minimal-Boundary Scope Containment** (prefer minimal fail-closed boundaries over rewriting untouched subsystems). Perform internal deep review, fix findings, run focused and broader affected tests, gather required performance evidence, and make the PR body exact-head accurate before external AI review.
 11. **Apply merge gates.** Use `github-pr-mergeable`, including deterministic
     Codex classification and repository-specific review-stop rules. A worker's
     `mergeable-candidate` recommendation is not a final decision.

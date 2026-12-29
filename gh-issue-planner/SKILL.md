@@ -33,7 +33,8 @@ Match the user's requested mode and do not advance beyond it automatically:
      - **DAG-ready child metadata (for `agy-issue-graph-executor` & Swarm):** Every child ticket in a tracker graph MUST explicitly declare:
        1. `Owned Paths / Symbols` (disjoint file/symbol surface so parallel workers do not collide on merge/rebase; extract shared parser/AST/helper seams into a tiny predecessor or dedicated `contract_owner` ticket when needed),
        2. `Depends On` (explicit DAG edges: `none` for parallel wave leaves, or `#<issue>` / open predecessor PR branch for warm-stacked successors),
-       3. `Non-Goals & Split Boundary` (what stays out of this PR to keep review surface small).
+       3. `Non-Goals & Split Boundary` (what stays out of this PR to keep review surface small — prefer explicit fail-closed boundaries rejecting unsupported option combinations on untouched subsystems over expanding a surgical ticket into neighboring subsystems).
+     - **CI `-run` coverage check:** When a ticket adds or modifies `Test*` functions in a package whose PR CI workflow uses a selective `-run` regex, include updating that workflow regex (or verifying automatic touched-test coverage) in `Owned Paths / Symbols` and validation commands so new or modified regression tests execute on PR CI.
      - **Warm-stacked parallelism:** When building on an **open predecessor PR**, design child issues with disjoint file/symbol ownership so they can be implemented, tested, and reviewed in parallel against `--base <predecessor_branch>` while the predecessor finishes — maximizing wall-time efficiency.
 
 ## Implementation-Ready Ticket Contract

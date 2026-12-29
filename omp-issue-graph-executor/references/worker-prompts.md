@@ -69,7 +69,7 @@ Rules:
 - Implement only this issue's scope, preferably test-first.
 - Treat material performance regressions and missed optimization gates as
   blockers; report evidence rather than normalizing them.
-- You may commit, push, and open/update this issue's PR when instructed.
+- You may commit, push, and open/update this issue's PR when instructed. Before pushing non-trivial changes (concurrency/locks/atomics, cache eviction/accounting, formats, state machines, or `>50` non-test LOC), commit locally and run `github-pr-mergeable`'s 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist on `git diff <BASE_SHA>..HEAD` (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/skill-parity blast radius, and PR CI `-run` regex coverage for new or modified `Test*` functions), and contain review follow-ups to minimal fail-closed boundaries.
 - Do not merge, request hosted AI review, edit graph state
   outside your assignment, or spawn subagents/descendants.
 - If policy, base, contract, ownership, or scope is ambiguous, stop and hand

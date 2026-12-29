@@ -145,6 +145,7 @@ Rules:
   An opened PR, first test, or partial assigned change is not completion.
 - Run required checks once; repeat or broaden only for changes, failures, or
   unresolved risks. Preserve commands, results, and the SHA they tested.
+- Before pushing non-trivial initial or review-fix commits touching concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC, run `github-pr-mergeable`'s 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist on `git diff <base>..HEAD` (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/3-way-skill-parity blast radius, and PR CI `-run` regex coverage for new or modified `Test*` functions), or hand the local commit to the coordinator for a 60s read-only review on high-churn PRs. On review follow-ups, prefer minimal fail-closed boundaries over rewriting untouched subsystems.
 - Treat material performance regressions as blockers unless explicitly accepted
   with evidence by the coordinator/user under applicable gates.
 - Do not request Codex or other AI reviews until the PR is

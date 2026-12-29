@@ -465,6 +465,11 @@ def latest_treedb_review_for_head(snapshot, head_sha):
     return matches[-1][4]
 
 
+def _is_aggregate_gate(name):
+    lower = (name or "").strip().lower()
+    return "ci gate" in lower or "full sweep gate" in lower
+
+
 def evaluate(args, snapshot, baseline=None):
     """Return (event, exit code, details), or None while still pending."""
     pr = snapshot.get("pr")
@@ -542,11 +547,18 @@ def evaluate(args, snapshot, baseline=None):
             return "cancelled", 5, {"run_id": run["id"]}
         if conclusion in {"failure", "timed_out", "startup_failure"}:
             return "failure", 1, {"run_id": run["id"], "conclusion": conclusion}
-        if status in {"waiting", "action_required"} or conclusion in {"action_required", "stale", "neutral", "skipped"}:
+        has_blocked_skipped_job = any(
+            (j.get("conclusion") or "").lower() == "skipped"
+            and (j.get("name") in args.require_check or _is_aggregate_gate(j.get("name", "")))
+            for j in run.get("jobs", [])
+        )
+        if (status in {"waiting", "action_required"}
+                or conclusion in {"action_required", "stale", "neutral"}
+                or (conclusion == "skipped" and has_blocked_skipped_job)):
             return "intervention", 4, {"run_id": run["id"], "status": status, "conclusion": conclusion}
-        if status == "completed" and conclusion != "success":
+        if status == "completed" and conclusion not in {"success", "skipped"}:
             return "intervention", 4, {"run_id": run["id"], "conclusion": conclusion}
-        ready = ready and status == "completed" and conclusion == "success"
+        ready = ready and status == "completed" and conclusion in {"success", "skipped"}
 
     names = set()
     acknowledged = acknowledged_advisories(args, snapshot, baseline)
@@ -558,12 +570,16 @@ def evaluate(args, snapshot, baseline=None):
             name, status = check["name"], check["status"]
             conclusion = check.get("conclusion") or ""
             required = check["isRequired"] or name in args.require_check
+            skipped_blocks = name in args.require_check or _is_aggregate_gate(name)
             classification = {"check": name, "required": required,
                               "check_id": check.get("databaseId"),
                               "scope": "required" if required else "advisory",
                               "conclusion": conclusion}
-            good = status == "COMPLETED" and (conclusion == "SUCCESS" or
-                                              (not required and conclusion in {"NEUTRAL", "SKIPPED"}))
+            good = status == "COMPLETED" and (
+                conclusion == "SUCCESS"
+                or (not required and conclusion == "NEUTRAL")
+                or (not skipped_blocks and conclusion == "SKIPPED")
+            )
             if conclusion == "CANCELLED":
                 return "cancelled", 5, classification
             if conclusion in {"FAILURE", "TIMED_OUT", "STARTUP_FAILURE"}:
@@ -574,8 +590,10 @@ def evaluate(args, snapshot, baseline=None):
             elif check.get("databaseId") in args.acknowledge_advisory_check_id:
                 return "intervention", 4, {**classification,
                     "reason": "acknowledgement no longer matches a completed advisory FAILURE"}
-            if status == "WAITING" or conclusion in {"ACTION_REQUIRED", "STALE"} or (
-                    required and conclusion in {"NEUTRAL", "SKIPPED"}):
+            if (status == "WAITING"
+                    or conclusion in {"ACTION_REQUIRED", "STALE"}
+                    or (required and conclusion == "NEUTRAL")
+                    or (skipped_blocks and conclusion == "SKIPPED")):
                 return "intervention", 4, classification
             if status == "COMPLETED" and not good:
                 return "intervention", 4, classification

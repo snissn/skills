@@ -109,8 +109,7 @@ or `REJECT`; follow explicit target-repository reviewer requirements.
 7. Run the coordinator loop: local integration work while workers run,
    milestone supervision, prompt cancellation of stalled jobs, independent
    verification of every claimed change.
-8. Mature each PR: review findings fixed, focused plus affected-broader tests,
-   required performance evidence, PR body current, no known local blocker.
+8. Mature each PR: before pushing non-trivial initial or review-fix changes (concurrency/locks/atomics, cache eviction/accounting, wire/on-disk formats, state machines, or `>50` non-test LOC), apply `github-pr-mergeable`'s **Pre-Push 60-Second Adversarial Self-Review Gate** (run a ~60s fresh-context read-only subagent check in the coordinator, or the 5-point cold-diff `LOCAL_MOCK_SUBAGENT_REVIEW` boundary checklist in depth-1 workers) and **Minimal-Boundary Scope Containment** (prefer minimal fail-closed boundaries over rewriting untouched subsystems); verify review findings fixed, focused plus affected-broader tests, required performance evidence, PR body current, and no known local blocker.
 9. Merge topologically on authorization: after each merge, update descendants
    to the final base, rerun required checks, then reconsider mergeability.
 10. Clean up safely: cancel leftover children; remove merged worktrees or

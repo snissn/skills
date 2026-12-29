@@ -16,6 +16,7 @@ Predecessor contract: <SNAPSHOT_OR_NONE>.
 Policy files to read first: <AGENTS_MD_PATHS>.
 
 Checks: <EXACT_COMMANDS>. For a bug, record the failure on unfixed code first.
+Before pushing non-trivial changes (concurrency/locks/atomics, cache eviction/accounting, formats, state machines, or >50 non-test LOC), commit locally and audit `git diff <BASE_SHA>..HEAD` against `github-pr-mergeable`'s 5-point boundary checklist (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/skill-parity blast radius, and PR CI `-run` regex coverage for new or modified `Test*` functions).
 Go commands run on <LEASED_HOST> with -p=<N>. The coordinator holds the compute lease <LEASE_ID>. Do not build Go on the laptop.
 TreeDB tools are deferred. Load them with ToolSearch, for example select:mcp__treedb__search_code,mcp__treedb__find_symbol. They index pushed commits only, so read your worktree directly for local edits.
 
@@ -32,7 +33,8 @@ Prefer `SendMessage` to the worker that wrote the PR, since it still has the con
 ```text
 Repair PR #<N> at head <SHA> in <ABSOLUTE_PATH>.
 Findings: <LIST_WITH_THREAD_IDS_AND_LOG_EXCERPTS>.
-Check each finding against the code. Fix valid ones, and answer invalid ones with evidence. Look for the same mistake elsewhere in the diff.
+Check each finding against the code. Fix valid ones (preferring minimal fail-closed boundaries over rewriting untouched subsystems), and answer invalid ones with evidence. Look for the same mistake elsewhere in the diff.
+Before pushing non-trivial repairs (concurrency/locks/atomics, cache eviction/accounting, formats, state machines, or >50 non-test LOC), commit locally and audit `git diff <BASE_SHA>..HEAD` against `github-pr-mergeable`'s 5-point boundary checklist (`0/-1/MaxInt64/nil`/skewed-shard inputs, per-lock/foreground bounds + `Close()`/`WaitGroup` races, reservation vs resident accounting, cross-file/skill-parity blast radius, and PR CI `-run` regex coverage for new or modified `Test*` functions).
 Make one push containing all fixes. Report the new SHA, the disposition of each finding, and check results.
 ```
 

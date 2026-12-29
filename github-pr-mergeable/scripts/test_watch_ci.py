@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Unit tests for watch_ci.py early TreeDB Automated Code Review detection."""
+"""Unit tests for watch_ci.py early TreeDB Automated Code Review detection and SKIPPED check handling."""
 
 from __future__ import annotations
 
 import json
 import sys
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -219,6 +220,145 @@ class TestTreeDBAutoReviewEarlyExit(unittest.TestCase):
         self.assertEqual(res[0], "treedb_review_findings")
         self.assertEqual(res[1], 4)
         self.assertEqual(res[2]["review_id"], 888)
+
+
+class WatchCISkippedHandlingTest(unittest.TestCase):
+    def _ns_args(self, **overrides):
+        defaults = {
+            "head": "a" * 40,
+            "base": "b" * 40,
+            "ignore_base_advance": True,
+            "ignore_treedb_review": True,
+            "run_id": [],
+            "run_attempt": {},
+            "wait_for_run_completion": False,
+            "require_check": [],
+            "acknowledge_advisory_check_id": [],
+            "watch_codex": False,
+            "pr": 1076,
+        }
+        defaults.update(overrides)
+        return types.SimpleNamespace(**defaults)
+
+    def test_branch_protected_path_filtered_skipped_check_does_not_intervene(self):
+        args = self._ns_args()
+        snapshot = {
+            "head_oid": args.head,
+            "base_oid": args.base,
+            "runs": [],
+            "checks": [
+                {
+                    "__typename": "CheckRun",
+                    "name": "pi-treedb",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "isRequired": True,
+                    "databaseId": 101,
+                },
+                {
+                    "__typename": "CheckRun",
+                    "name": "test-shard (rest)",
+                    "status": "IN_PROGRESS",
+                    "conclusion": None,
+                    "isRequired": True,
+                    "databaseId": 102,
+                },
+            ],
+        }
+        self.assertIsNone(watch_ci.evaluate(args, snapshot))
+
+        snapshot["checks"][1]["status"] = "COMPLETED"
+        snapshot["checks"][1]["conclusion"] = "SUCCESS"
+        event, code, _ = watch_ci.evaluate(args, snapshot)
+        self.assertEqual((event, code), ("ci_success", 0))
+
+    def test_explicit_require_check_skipped_triggers_intervention(self):
+        args = self._ns_args(require_check=["pi-treedb"])
+        snapshot = {
+            "head_oid": args.head,
+            "base_oid": args.base,
+            "runs": [],
+            "checks": [
+                {
+                    "__typename": "CheckRun",
+                    "name": "pi-treedb",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "isRequired": True,
+                    "databaseId": 101,
+                },
+            ],
+        }
+        event, code, details = watch_ci.evaluate(args, snapshot)
+        self.assertEqual((event, code), ("intervention", 4))
+        self.assertEqual(details["check"], "pi-treedb")
+
+    def test_aggregate_ci_gate_skipped_triggers_intervention(self):
+        args = self._ns_args()
+        snapshot = {
+            "head_oid": args.head,
+            "base_oid": args.base,
+            "runs": [],
+            "checks": [
+                {
+                    "__typename": "CheckRun",
+                    "name": "CI Gate",
+                    "status": "COMPLETED",
+                    "conclusion": "SKIPPED",
+                    "isRequired": True,
+                    "databaseId": 103,
+                },
+            ],
+        }
+        event, code, details = watch_ci.evaluate(args, snapshot)
+        self.assertEqual((event, code), ("intervention", 4))
+        self.assertEqual(details["check"], "CI Gate")
+
+    def test_required_neutral_still_triggers_intervention(self):
+        args = self._ns_args()
+        snapshot = {
+            "head_oid": args.head,
+            "base_oid": args.base,
+            "runs": [],
+            "checks": [
+                {
+                    "__typename": "CheckRun",
+                    "name": "test-shard (rest)",
+                    "status": "COMPLETED",
+                    "conclusion": "NEUTRAL",
+                    "isRequired": True,
+                    "databaseId": 104,
+                },
+            ],
+        }
+        event, code, _ = watch_ci.evaluate(args, snapshot)
+        self.assertEqual((event, code), ("intervention", 4))
+
+    def test_all_skipped_workflow_run_succeeds_unless_required(self):
+        args = self._ns_args(run_id=[777])
+        snapshot = {
+            "head_oid": args.head,
+            "base_oid": args.base,
+            "runs": [
+                {
+                    "id": 777,
+                    "head_sha": args.head,
+                    "run_attempt": 1,
+                    "status": "completed",
+                    "conclusion": "skipped",
+                    "jobs": [
+                        {"id": 1, "name": "pi-treedb", "status": "completed", "conclusion": "skipped"}
+                    ],
+                }
+            ],
+            "checks": [],
+        }
+        event, code, _ = watch_ci.evaluate(args, snapshot)
+        self.assertEqual((event, code), ("ci_success", 0))
+
+        args_req = self._ns_args(run_id=[777], require_check=["pi-treedb"])
+        event2, code2, _ = watch_ci.evaluate(args_req, snapshot)
+        self.assertEqual((event2, code2), ("intervention", 4))
 
 
 if __name__ == "__main__":

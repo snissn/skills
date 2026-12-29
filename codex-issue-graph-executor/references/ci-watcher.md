@@ -70,10 +70,13 @@ job to a PR check; `scope: explicit_workflow` records the user's selected watch
 target without inventing branch-protection status. A failed selected workflow job
 always emits actionable `failure`, including when its matching check has
 `isRequired=false` because only an aggregate check is protected. PR failures carry `required`
-and `scope` (`required` or `advisory`). Completed advisory checks with neutral or
-skipped outcomes are normal and do not block CI success. Required or explicitly
-named checks with those outcomes prompt inspection; apply repository policy in
-the full gate. A neutral/skipped selected workflow result also prompts inspection.
+and `scope` (`required` or `advisory`). Completed advisory checks with neutral outcomes, and
+non-aggregate checks with skipped outcomes (unless explicitly named via `--require-check`), are
+normal for path-filtered jobs and do not block CI success. Required checks with neutral outcomes,
+aggregate gate checks (`CI Gate` / `Full Sweep Gate`) with skipped outcomes, or explicitly named
+`--require-check` targets with neutral/skipped outcomes prompt inspection; apply repository policy in
+the full gate. A neutral selected workflow result (or a skipped workflow containing an aggregate gate
+or `--require-check` job) also prompts inspection.
 Review-decision changes wake the watcher, but it does not monitor individual
 review comments or threads and does not replace the Codex review classifier.
 
